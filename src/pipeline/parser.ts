@@ -27,6 +27,7 @@ export function parseSession(
   let isSidechain = false;
   let entrypoint: string | null = null;
   const branches = new Set<string>();
+  const modelLines = new Map<string, number>();
   const filesTouched = new Set<string>();
   const assistantBlocks: string[] = [];
   const userBlocks: string[] = [];
@@ -71,6 +72,18 @@ export function parseSession(
     const msg = evt.message ?? evt;
     const role = typeof msg.role === "string" ? msg.role : evt.role;
     const content = msg.content ?? evt.content;
+
+    // "<synthetic>" marks messages Claude Code wrote itself (e.g. an API
+    // error placeholder), not a model.
+    const model = evt.message?.model;
+    if (
+      role === "assistant" &&
+      typeof model === "string" &&
+      model.length > 0 &&
+      model !== "<synthetic>"
+    ) {
+      modelLines.set(model, (modelLines.get(model) ?? 0) + 1);
+    }
 
     if (Array.isArray(content)) {
       for (const block of content) {
@@ -150,6 +163,10 @@ export function parseSession(
     isSidechain,
     entrypoint,
     branches: [...branches],
+    // Most lines first; ties keep first-seen order (Map insertion + stable sort).
+    models: [...modelLines.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([m]) => m),
   };
 }
 

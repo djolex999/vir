@@ -217,6 +217,24 @@ describe("VaultWriter write modes", () => {
     expect(after).toContain('themes:\n  - "alpha"');
   });
 
+  it("writes a models: YAML list, and keeps it on a rewrite that carries none", async () => {
+    const writer = new VaultWriter(makeCfg(vault), null);
+    const [notePath] = await writer.write(
+      { ...makeSession(), models: ["claude-opus-5-5", "claude-sonnet-5-5"] },
+      makeNote(),
+    );
+    const block = 'models:\n  - "claude-opus-5-5"\n  - "claude-sonnet-5-5"';
+    expect(readFileSync(notePath!, "utf8")).toContain(block);
+    await writer.write(makeSession(), makeNote(), "rewrite");
+    expect(readFileSync(notePath!, "utf8")).toContain(block);
+  });
+
+  it("omits the models key when the session recorded none", async () => {
+    const writer = new VaultWriter(makeCfg(vault), null);
+    const [notePath] = await writer.write(makeSession(), makeNote());
+    expect(readFileSync(notePath!, "utf8")).not.toContain("models:");
+  });
+
   it("preserves a reviewer's verified/reviewed_at fields on rewrite", async () => {
     const writer = new VaultWriter(makeCfg(vault), null);
     const [notePath] = await writer.write(makeSession(), makeNote());

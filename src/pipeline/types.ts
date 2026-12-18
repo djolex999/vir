@@ -6,6 +6,7 @@ export interface TranscriptLine {
   message?: {
     role?: string;
     content?: unknown;
+    model?: string;
   };
   toolUseResult?: unknown;
   [key: string]: unknown;
@@ -42,6 +43,13 @@ export interface ParsedSession {
   // thread can be deleted). Nothing reads it yet — a
   // future check can flag notes whose branch never merged.
   branches: string[];
+  // Every model that wrote an assistant line, most lines first. Same reason as
+  // branches: the transcript is the only record of it, and a lesson learned
+  // under one model may not hold under another. Absent = unknown (rewrite-only
+  // passes, Codex).
+  // shortcut: Claude Code only; read Codex turn_context.payload.model once a
+  // real rollout is available to test against.
+  models?: string[];
   // The agent that wrote the transcript, as the prompts name it. Absent =
   // "Claude Code", so Claude prompts stay byte-identical to the evaluated text.
   agentLabel?: string;
