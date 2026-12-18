@@ -149,6 +149,11 @@ export class VaultWriter {
       session.branches.length > 0
         ? renderListLines("branches", session.branches)
         : this.preservedListBlock(priorPath, "branches");
+    // And models: only a fresh parse knows them.
+    const modelsLines =
+      session.models && session.models.length > 0
+        ? renderListLines("models", session.models)
+        : this.preservedListBlock(priorPath, "models");
 
     // Obsidian resolves [[bare-kebab-topic]] (what wikilinkRelated emits in
     // OTHER notes' Related sections) to this note only via an alias — the
@@ -168,6 +173,7 @@ export class VaultWriter {
       ...(note.lesson ? [`lesson: ${JSON.stringify(ruleText(note.lesson))}`] : []),
       ...themesLines,
       ...branchesLines,
+      ...modelsLines,
       // A user's review verdict (set by `vir review`) lives in frontmatter, not
       // SQLite — so any rewrite of the file (rewrite-only OR a --full re-distill
       // that re-emits an existing note) would clobber it. Carry it over verbatim.

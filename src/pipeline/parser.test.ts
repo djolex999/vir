@@ -261,6 +261,36 @@ describe("parseSession branches", () => {
   });
 });
 
+describe("parseSession models", () => {
+  const assistant = (model: unknown): object => ({
+    type: "assistant",
+    timestamp: "2026-05-01T10:00:00.000Z",
+    message: { role: "assistant", model, content: [{ type: "text", text: "ok" }] },
+  });
+
+  it("lists the assistant models, most lines first", () => {
+    const path = writeSession([
+      assistant("claude-sonnet-5-5"),
+      assistant("claude-opus-5-5"),
+      assistant("claude-opus-5-5"),
+    ]);
+    expect(parseSession(path, "h").models).toEqual(["claude-opus-5-5", "claude-sonnet-5-5"]);
+  });
+
+  // "<synthetic>" is Claude Code's own placeholder, and a user line's model
+  // field (if any) says nothing about who answered.
+  it("skips <synthetic>, missing and non-assistant values", () => {
+    const path = writeSession([
+      assistant("<synthetic>"),
+      assistant(undefined),
+      assistant(42),
+      { type: "user", message: { role: "user", model: "claude-haiku-5-5", content: "hi" } },
+      assistant("claude-opus-5-5"),
+    ]);
+    expect(parseSession(path, "h").models).toEqual(["claude-opus-5-5"]);
+  });
+});
+
 describe("shared helpers for other session sources", () => {
   it("exports buildRawSummary with the classify-stage layout", async () => {
     const { buildRawSummary } = await import("./parser.js");
