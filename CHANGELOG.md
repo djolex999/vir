@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.39.0 — 2026-12-18
+
+**Notes now record which model wrote the session: a `models:` list in the frontmatter.**
+
+- **`models:`** lists every model behind the session's assistant lines, most lines first, for example `models: ["claude-opus-5-5"]`. Claude Code writes `<synthetic>` for its own placeholder messages; those are skipped.
+  - The value is recorded now because Claude Code deletes transcripts after about 30 days. A lesson learned under one model may not hold under another, and later this field is the only way to tell.
+  - Only new or re-distilled sessions get it. A `--rewrite-only` pass keeps an existing block, like `branches:` and `themes:`.
+  - Codex sessions don't get one yet.
+  - It adds no LLM call, prompt change or DB column. Nothing reads it yet.
+
 ## 0.38.0 — 2026-11-24
 
 **`vir ingest --source muninn <file>` adds a meeting note from Muninn to the vault, with no LLM call.**

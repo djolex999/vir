@@ -11,6 +11,7 @@ Status: **parked, except model provenance** (2026-12-18). Code references were c
   - M2 overlaps `vir connect`, which already groups recurring lessons across sessions.
 - **Reopen when:** history questions show up in `vir queries`.
 - **Not built from M1 step 1:** the `sessions.models` DB column. Frontmatter alone is enough until something reads the model from SQLite.
+
 Source: Yu et al., *Self-Improvement Memory Enables Continual Recursive Self-Improvement*, arXiv 2611.18856 (Google, Nov 2026).
 
 ## Why
