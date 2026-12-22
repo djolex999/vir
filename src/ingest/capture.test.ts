@@ -57,3 +57,13 @@ describe("captureRelPath", () => {
     expect(captureRelPath("Ж")).toMatch(/^captures\/.*[0-9a-f]{8}\.md$/);
   });
 });
+
+describe("capture fields that reach the index and the log", () => {
+  it("cleans kind and project, and drops a date that is not a date", () => {
+    const n = parseCaptureNote('---\nid: x\ntitle: y\nkind: "a|b\\n## c"\nproject: "p [[x]]"\ndate: "soon | [x]"\n---\nb\n');
+    expect(n).toMatchObject({ kind: "a b ## c", project: "p x", date: null });
+    expect(parseCaptureNote('---\nid: x\ntitle: y\ndate: "2026-12-20T10:00:00+01:00"\n---\nb\n').date).toBe(
+      "2026-12-20T10:00:00+01:00",
+    );
+  });
+});

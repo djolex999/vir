@@ -1,5 +1,5 @@
 import type { GroundRow } from "../state/db.js";
-import { isVerified } from "./retriever.js";
+import { isCapture, isVerified } from "./retriever.js";
 
 // How far a retrieved note can be trusted, for the agent reading it. Agents
 // that know which facts are confirmed lean on those without re-checking; a note
@@ -30,6 +30,8 @@ export function noteStatusLookup(grounds: GroundRow[]): (hit: { title: string; c
     bySuffix.set(suffix, g.verdict);
   }
   return (hit) => {
+    // Captures were never checked against a session; a look-alike file name must not lend them a verdict.
+    if (isCapture(hit.content)) return "unchecked";
     if (isVerified(hit.content)) return "verified";
     const base = hit.title.slice(hit.title.lastIndexOf("/") + 1);
     const suffix = base.match(SESSION_SUFFIX)?.[1];

@@ -70,3 +70,12 @@ describe("buildSynthesisPrompt with statuses", () => {
     expect(p).not.toContain("do not state its claims as fact");
   });
 });
+
+describe("noteStatusLookup on notes that are not session notes", () => {
+  it("never lends a session's verdict to a capture whose file name ends the same way", () => {
+    const g = { path: "/t/deadbeef-1111-2222-3333-444444444444.jsonl", verdict: "supported", fresh: true } as never;
+    const statusOf = noteStatusLookup([g]);
+    expect(statusOf({ title: "patterns/x-deadbeef", content: "---\ntype: note\n---\n" })).toBe("transcript-supported");
+    expect(statusOf({ title: "captures/x-deadbeef", content: "---\ntype: capture\n---\n" })).toBe("unchecked");
+  });
+});

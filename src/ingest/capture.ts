@@ -19,10 +19,13 @@ export interface CaptureNote {
   body: string;
 }
 
-// The title lands in an index.md table row and a wikilink label.
-function cleanTitle(title: string): string {
-  return title.replace(/[|[\]\r\n]/g, " ").replace(/\s+/g, " ").trim();
+// These fields land in index.md table rows, wikilink labels and log.md.
+function cleanLine(text: string | null): string | null {
+  const line = (text ?? "").replace(/[|[\]\r\n]/g, " ").replace(/\s+/g, " ").trim();
+  return line.length > 0 ? line : null;
 }
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}(T[\d:.+Z-]*)?$/;
 
 export function parseCaptureNote(raw: string): CaptureNote {
   const split = splitFrontmatter(raw);
@@ -31,14 +34,15 @@ export function parseCaptureNote(raw: string): CaptureNote {
   const id = str(fields.id);
   if (!id) throw new IngestError("capture note has no frontmatter `id`");
   checkId(id);
-  const title = cleanTitle(str(fields.title) ?? "");
+  const title = cleanLine(str(fields.title));
+  const date = str(fields.date);
   if (!title) throw new IngestError("capture note has no frontmatter `title`");
   return {
     id,
     title,
-    date: str(fields.date),
-    kind: str(fields.kind) ?? "capture",
-    project: str(fields.project),
+    date: date && ISO_DATE.test(date) ? date : null,
+    kind: cleanLine(str(fields.kind)) ?? "capture",
+    project: cleanLine(str(fields.project)),
     url: str(fields.url),
     body,
   };
