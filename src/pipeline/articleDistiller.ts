@@ -69,7 +69,8 @@ export async function distillArticle(
       callLLM(cfg, client, {
         prompt: distillPrompt(article, body),
         model: distillModel,
-        maxTokens: 1500,
+        maxTokens: 4000,
+        wholeReply: true,
         cost: { stage: "article-distill" },
       }),
     )

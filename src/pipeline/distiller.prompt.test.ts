@@ -137,10 +137,10 @@ describe("Distiller distill prompt seam", () => {
 
   // The orient-then-claim prompt averaged 537 words in the 2026-09 A/B; the old
   // 1500-token cap cut 550-590-word notes mid-sentence on the API path.
-  it("gives the distill call room for a full note (2500 output tokens)", async () => {
+  it("gives the distill call room for a full note (4000 output tokens)", async () => {
     const { maxTokens } = captureKiePrompt();
     await new Distiller(kieConfig()).distill(session, "BODY", cls, "claude-sonnet-4-6");
-    expect(maxTokens).toEqual([2500]);
+    expect(maxTokens).toEqual([4000]);
   });
 });
 

@@ -3,7 +3,7 @@ import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import { loadConfig } from "../config.js";
 import { detectDuplicates } from "../dedupe/detector.js";
-import { mergeNotes } from "../dedupe/merger.js";
+import { isStalePair, mergeNotes } from "../dedupe/merger.js";
 import { sessionSuffix } from "../pipeline/slug.js";
 import { StateDb } from "../state/db.js";
 import { confirmPaidStep, withPipelineLock } from "./guards.js";
@@ -33,6 +33,15 @@ export async function dedupeCommand(
       let merged = 0;
       let skipped = 0;
       for (const dup of result.duplicates) {
+        if (isStalePair(db, dup.a, dup.b)) {
+          console.log(
+            chalk.dim(
+              `\nskipping ${noteRefOf(dup.a)} + ${noteRefOf(dup.b)}: an earlier merge changed one of them, run vir dedupe again to recheck`,
+            ),
+          );
+          skipped += 1;
+          continue;
+        }
         console.log("\nDuplicate found:");
         console.log(
           `A: ${noteRefOf(dup.a)} (conf: ${dup.a.confidence.toFixed(2)}, ${dup.a.startedAt?.slice(0, 10) ?? "?"})`,

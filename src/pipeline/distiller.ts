@@ -120,6 +120,7 @@ interface KieResponseBlock {
 }
 interface KieResponse {
   content?: KieResponseBlock[];
+  stop_reason?: string;
   error?: { message?: string };
   // Kie reports failures as HTTP 200 with an in-body `code`/`msg` (e.g. 402
   // insufficient credits, 429 rate limit) rather than a non-2xx status.
@@ -159,6 +160,9 @@ export interface TokenUsage {
 interface LlmResult {
   text: string;
   usage: TokenUsage | null;
+  // The model stopped at max_tokens. Absent on the CLI providers, which take
+  // no output cap from vir.
+  truncated?: boolean;
 }
 
 function usageOf(input: unknown, output: unknown): TokenUsage | null {
@@ -231,8 +235,12 @@ export async function callKie(opts: {
   const data = (await response.json()) as KieResponse;
   const inBodyError = kieResponseError(data);
   if (inBodyError) throw inBodyError;
-  const text = data.content?.[0]?.text ?? "";
-  return { text, usage: usageOf(data.usage?.input_tokens, data.usage?.output_tokens) };
+  const text = (data.content ?? []).flatMap((b) => (typeof b.text === "string" ? [b.text] : [])).join("\n");
+  return {
+    text,
+    usage: usageOf(data.usage?.input_tokens, data.usage?.output_tokens),
+    truncated: data.stop_reason === "max_tokens",
+  };
 }
 
 // The pinned SDK (0.32) predates the `thinking` request field; the API accepts
@@ -284,6 +292,7 @@ async function callAnthropic(opts: {
   return {
     text: parts.join("\n"),
     usage: usageOf(resp.usage.input_tokens, resp.usage.output_tokens),
+    truncated: stopReason === "max_tokens",
   };
 }
 
@@ -301,6 +310,9 @@ export interface LlmCallOpts {
   model: string;
   maxTokens: number;
   cost?: CostContext;
+  // Set when the reply replaces a note: a reply cut at maxTokens then throws
+  // instead of overwriting good content with half of one.
+  wholeReply?: boolean;
 }
 
 // Reporting heuristic only — never used for billing. ~4 chars per token.
@@ -396,6 +408,16 @@ export async function callLLM(
     });
   }
   recordCost(config, opts, result);
+  // Checked after the cost is logged: the call was billed either way. Only a
+  // probe has no cost context, and a probe asks for reachability, not text.
+  if (opts.cost && result.text.trim().length === 0) {
+    throw new Error(`${opts.model} returned an empty reply (${opts.cost.stage})`);
+  }
+  if (opts.wholeReply && result.truncated) {
+    throw new Error(
+      `${opts.model} reply was cut off at ${opts.maxTokens} tokens (${opts.cost?.stage ?? "call"})`,
+    );
+  }
   return result.text;
 }
 
@@ -664,9 +686,10 @@ ${scrubbedSummary}`;
       callLLM(this.cfg, this.client, {
         prompt,
         model,
-        // 2500, not 1500: notes under this prompt average ~540 words and the
-        // old cap cut 550-590-word notes mid-sentence on the API path.
-        maxTokens: 2500,
+        // Notes under this prompt average ~540 words. The cap is headroom, not
+        // a target: only tokens actually written are billed.
+        maxTokens: 4000,
+        wholeReply: true,
         cost: {
           session: session.sessionId,
           project: cls.project,

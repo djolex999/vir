@@ -303,3 +303,72 @@ describe("shared helpers for other session sources", () => {
     expect(extractToolResultContent([{ type: "text", text: "hi" }, { type: "input_image" }])).toBe("hi\n[input_image]");
   });
 });
+
+describe("parseSession plain-string user messages", () => {
+  const user = (content: string, extra: object = {}) => ({
+    type: "user",
+    message: { role: "user", content },
+    ...extra,
+  });
+
+  it("puts what the user typed into transcriptText, in order", () => {
+    const parsed = parseSession(
+      writeSession([
+        user("Use pnpm here, never npm"),
+        { type: "assistant", message: { role: "assistant", content: [{ type: "text", text: "Switching to pnpm." }] } },
+        user("Also pin the lockfile"),
+      ]),
+      "hash",
+    );
+    expect(parsed.transcriptText).toBe(
+      "Use pnpm here, never npm\n\nSwitching to pnpm.\n\nAlso pin the lockfile",
+    );
+  });
+
+  it("leaves out text the harness injected, so vir never re-distills its own CLAUDE.md notes", () => {
+    const parsed = parseSession(
+      writeSession([
+        user("a whole skill body", { isMeta: true }),
+        user("summary of the earlier conversation", { isCompactSummary: true }),
+        user("<system-reminder>\nGotchas (from vir)\n</system-reminder>\nfix the login bug"),
+        user("<system-reminder>only a reminder</system-reminder>"),
+      ]),
+      "hash",
+    );
+    expect(parsed.transcriptText).toBe("fix the login bug");
+  });
+
+  it("reads only conversation lines, not Claude Code's copies of the API request", () => {
+    const parsed = parseSession(
+      writeSession([
+        user("fix the login bug"),
+        { type: "api-request-blob", hash: "h", message: { role: "system", content: "You are Claude Code" } },
+        { type: "api-request-blob", hash: "h", message: { role: "user", content: [{ type: "text", text: "fix the login bug" }] } },
+        { type: "api-request-blob", hash: "h", message: { role: "assistant", content: [{ type: "tool_use", id: "t", name: "Bash", input: {} }] } },
+      ]),
+      "hash",
+    );
+    expect(parsed.transcriptText).toBe("fix the login bug");
+    expect(parsed.userText).toBe("fix the login bug");
+    expect(parsed.toolCallCount).toBe(0);
+  });
+
+  it("drops injected text from block-array user messages too", () => {
+    const parsed = parseSession(
+      writeSession([
+        {
+          type: "user",
+          message: {
+            role: "user",
+            content: [
+              { type: "text", text: "<system-reminder>CLAUDE.md</system-reminder>" },
+              { type: "text", text: "look at this screenshot" },
+            ],
+          },
+        },
+      ]),
+      "hash",
+    );
+    expect(parsed.transcriptText).toBe("look at this screenshot");
+  });
+});
