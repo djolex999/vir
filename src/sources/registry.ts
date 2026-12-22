@@ -11,15 +11,16 @@ import { createClaudeCodeSource } from "./claudeCode.js";
 import { createCodexSource } from "./codex/source.js";
 import type { SessionSource, SourceSession } from "./types.js";
 
-export type SourceConfig = Pick<Config, "claudeProjectsDir" | "codexSessionsDir">;
+export type SourceConfig = Pick<Config, "claudeProjectsDir" | "codexSessionsDir"> &
+  Partial<Pick<Config, "projects">>;
 
 export function buildSources(cfg: SourceConfig): SessionSource[] {
   const sources: SessionSource[] = [];
   if (cfg.claudeProjectsDir) {
-    sources.push(createClaudeCodeSource(cfg.claudeProjectsDir));
+    sources.push(createClaudeCodeSource(cfg.claudeProjectsDir, undefined, cfg.projects));
   }
   if (cfg.codexSessionsDir) {
-    sources.push(createCodexSource(cfg.codexSessionsDir));
+    sources.push(createCodexSource(cfg.codexSessionsDir, { projects: cfg.projects }));
   }
   return sources;
 }

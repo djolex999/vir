@@ -1,6 +1,7 @@
 import type { Config } from "../config.js";
 import {
   estimateSessionCost,
+  projectDecision,
   type ProjectGroup,
 } from "../pipeline/projects.js";
 import { normalizeModelName } from "../pipeline/distiller.js";
@@ -63,7 +64,7 @@ export function buildProjectsReport(
   const byPath = new Map(meta.map((m) => [m.path, m]));
   const rows: ProjectReportRow[] = [];
   for (const g of groups) {
-    const decision = decisions[g.name] ?? "undecided";
+    const decision = projectDecision(g.name, decisions) ?? "undecided";
     const nestedCounts = nested?.get(g.name);
     const row: ProjectReportRow = {
       name: g.name,
@@ -86,7 +87,10 @@ export function buildProjectsReport(
         continue;
       }
       const reason = m?.skipReason ?? null;
-      if (reason === "project-pending" || (!m && decision === "undecided")) {
+      // A pending row outlives the decision until the next run rewrites it.
+      if (decision === "exclude" && reason === "project-pending") {
+        row.excluded += 1;
+      } else if (reason === "project-pending" || (!m && decision === "undecided")) {
         row.pending += 1;
         row.estPendingCost += estCost(s.size);
         row.pendingPaths.push(s.path);

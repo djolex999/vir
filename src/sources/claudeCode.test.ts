@@ -55,3 +55,20 @@ describe("createClaudeCodeSource", () => {
     expect(readDir.mock.calls.length).toBe(calls);
   });
 });
+
+describe("claude source: temp folders", () => {
+  const temp = (r: string): string => join(r, "-private-tmp-demo", "s.jsonl");
+  const readDir = (p: string): string[] =>
+    ({ "/": ["private"], "/private": ["tmp"], "/private/tmp": ["demo"] })[p] ?? [];
+
+  it("share one project instead of one each", () => {
+    const src = createClaudeCodeSource(root, { readDir });
+    expect(src.projectName(temp(root))).toBe("temp-folders");
+    expect(src.projectName(join(root, "-private-var-folders-a-T-tmp-x", "s.jsonl"))).toBe("temp-folders");
+  });
+
+  it("keep their own name when the user already decided on it", () => {
+    expect(createClaudeCodeSource(root, { readDir }, { demo: "include" }).projectName(temp(root))).toBe("demo");
+    expect(createClaudeCodeSource(root, { readDir }, { demo: "exclude" }).projectName(temp(root))).toBe("demo");
+  });
+});

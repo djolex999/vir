@@ -131,3 +131,18 @@ describe("buildProjectsReport — sources per project", () => {
 function rows0() {
   return buildProjectsReport([{ name: "vir", totalBytes: 1, sessions: [{ path: "/t/vir/a.jsonl", hash: "a", size: 1 }] }], [], {}, estCost);
 }
+
+describe("buildProjectsReport: temp-folders", () => {
+  it("shows as excluded with nothing pending, rows recorded before the upgrade included", () => {
+    const [row] = buildProjectsReport(
+      [{ name: "temp-folders", sessions: [
+        { path: "/t/x/old.jsonl", hash: "a", size: 100 },
+        { path: "/t/x/new.jsonl", hash: "b", size: 100 },
+      ], totalBytes: 200 }],
+      [{ path: "/t/x/old.jsonl", hash: "a", skipped: 1, skipReason: "project-pending", hasContent: 0 }],
+      {},
+      estCost,
+    );
+    expect(row).toMatchObject({ decision: "exclude", pending: 0, excluded: 2, estPendingCost: 0, pendingPaths: [] });
+  });
+});

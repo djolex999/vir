@@ -6,6 +6,7 @@ import {
   projectDirOf,
   readTranscriptHead,
   sniffAgentEntrypoint,
+  tempAwareName,
   type DecodeDeps,
 } from "../pipeline/projects.js";
 import { scanSessions } from "../pipeline/scanner.js";
@@ -17,6 +18,7 @@ const CLAUDE_RETENTION_DAYS = 30;
 export function createClaudeCodeSource(
   root: string,
   deps?: Partial<DecodeDeps>,
+  projects: Record<string, "include" | "exclude"> = {},
 ): SessionSource {
   // decodeProjectName walks the filesystem from "/" — cache per project DIR
   // (the key groupByProject uses), never per session path.
@@ -38,7 +40,7 @@ export function createClaudeCodeSource(
       const dir = projectDirOf(path, root);
       let name = byDir.get(dir);
       if (name === undefined) {
-        name = decodeProjectName(dir, root, deps);
+        name = tempAwareName(decodeProjectName(dir, root, deps), dir, projects);
         byDir.set(dir, name);
       }
       return name;

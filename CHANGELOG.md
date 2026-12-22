@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+**Temp and scratch folders no longer fill `vir projects`.**
+
+- **Sessions started in a temp or scratch folder share one project, `temp-folders`, excluded by default.** That covers `/tmp`, `/var/tmp`, macOS `/var/folders` and the Claude desktop app's scratch workspaces. Each one used to be its own undecided project.
+  - `vir projects include temp-folders` tracks them after all. A temp folder you had already included or excluded by name keeps that decision.
+  - `vir journal` leaves them out too, like any excluded project.
+- **`vir projects` and `vir doctor` stop counting a project's sessions as pending as soon as you exclude it.** They used to wait for the next run.
+
 ## 0.40.0 — 2026-12-22
 
 **Notes are now distilled from what you typed, not just from what the agent did.**
