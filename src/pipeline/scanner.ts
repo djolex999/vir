@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { accessSync, constants, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 export interface DiscoveredSession {
   path: string;
+  // "" when scanned with { hash: false }.
   hash: string;
   size: number;
 }
@@ -13,13 +14,19 @@ export function hashFile(path: string): string {
   return createHash("sha256").update(data).digest("hex");
 }
 
-export function scanSessions(projectsDir: string): DiscoveredSession[] {
+// hash: false skips reading every transcript, for reports that only need paths
+// and sizes. Unreadable files are left out either way.
+export interface ScanOptions {
+  hash?: boolean;
+}
+
+export function scanSessions(projectsDir: string, opts: ScanOptions = {}): DiscoveredSession[] {
   const out: DiscoveredSession[] = [];
-  walk(projectsDir, out);
+  walk(projectsDir, out, opts.hash ?? true);
   return out;
 }
 
-function walk(dir: string, acc: DiscoveredSession[]): void {
+function walk(dir: string, acc: DiscoveredSession[], hash: boolean): void {
   let entries: string[];
   try {
     entries = readdirSync(dir);
@@ -35,12 +42,13 @@ function walk(dir: string, acc: DiscoveredSession[]): void {
       continue;
     }
     if (st.isDirectory()) {
-      walk(full, acc);
+      walk(full, acc, hash);
     } else if (st.isFile() && name.endsWith(".jsonl")) {
       try {
+        if (!hash) accessSync(full, constants.R_OK);
         acc.push({
           path: full,
-          hash: hashFile(full),
+          hash: hash ? hashFile(full) : "",
           size: st.size,
         });
       } catch {

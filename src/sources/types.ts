@@ -1,4 +1,4 @@
-import type { DiscoveredSession } from "../pipeline/scanner.js";
+import type { DiscoveredSession, ScanOptions } from "../pipeline/scanner.js";
 import type { TranscriptCategory } from "../pipeline/projects.js";
 import type { ParsedSession } from "../pipeline/types.js";
 
@@ -18,7 +18,7 @@ export interface SessionSource {
   // "undecided means lost" nudges.
   readonly retentionDays: number | null;
   owns(path: string): boolean;
-  scan(): SourceSession[];
+  scan(opts?: ScanOptions): SourceSession[];
   // Structural: is this transcript agent-internal by layout/metadata?
   category(path: string): TranscriptCategory;
   // Headless/SDK launch signature; null = human or unknown.
