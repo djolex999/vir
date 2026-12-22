@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+**`vir ui` opens a page that shows what vir is connected to.**
+
+- **A map of the whole path:** Claude Code and Codex, background runs, the provider, your vault, embeddings and MCP. Pick a stop to see its state, what that means for you and the command that fixes it.
+- **Projects waiting for your decision,** with the sessions closest to deletion first, then recent notes, failures and queries.
+- It is one local file, `~/.vir/ui.html`, readable only by you. It has no JavaScript, makes no network requests and never calls a model. `--no-open` writes it without opening it. Query text is scrubbed first, and hidden when `logQueries` is off.
+- **`vir projects` and `vir doctor` are faster:** they no longer read every transcript in full just to count them.
+- **`vir doctor` and `vir mcp status` ask Claude Code about vir only,** instead of waiting for a health check of every MCP server.
+
 ## 0.43.0 — 2026-12-22
 
 **Captures and meeting notes are their own galaxies: linked to your notes, but no longer mixed into them.**

@@ -104,7 +104,7 @@ export function createCodexSource(
       const rel = relative(root, path);
       return rel.length > 0 && !rel.startsWith("..");
     },
-    scan: () => scanSessions(root, { zst: true }).map((s) => ({ ...s, source: "codex" as const })),
+    scan: (opts) => scanSessions(root, { ...opts, zst: true }).map((s) => ({ ...s, source: "codex" as const })),
     // Subagent/guardian threads carry an object `source`; humans a string.
     category: (path) => {
       const m = meta(path);

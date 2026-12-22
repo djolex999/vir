@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -61,5 +61,20 @@ describe("source registry", () => {
   it("resolves an owned path to its source", () => {
     const srcs = buildSources({ claudeProjectsDir: root });
     expect(resolveSource(srcs, join(root, "-code-beta", "b1.jsonl")).id).toBe("claude-code");
+  });
+
+  // Reports need paths and sizes only; hashing reads every byte (7.7 GB on a
+  // real install).
+  it("scans without hashing, finding the same files", () => {
+    const locked = join(root, "-code-beta", "locked.jsonl");
+    writeFileSync(locked, "{}");
+    chmodSync(locked, 0o000);
+    const srcs = buildSources({ claudeProjectsDir: root });
+    const hashed = scanAll(srcs);
+    const plain = scanAll(srcs, { hash: false });
+    const shape = (xs: typeof hashed) => xs.map(({ path, size, source }) => ({ path, size, source }));
+    expect(shape(plain)).toEqual(shape(hashed));
+    expect(hashed.every((x) => x.hash.length === 64)).toBe(true);
+    expect(plain.every((x) => x.hash === "")).toBe(true);
   });
 });

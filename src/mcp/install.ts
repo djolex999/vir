@@ -7,7 +7,7 @@
  * argument array (never a shell string), so server names/paths can't be
  * interpreted by a shell.
  */
-import { spawnSync, type SpawnSyncReturns } from "node:child_process";
+import { execFile, spawnSync, type SpawnSyncReturns } from "node:child_process";
 import * as ui from "../ui/display.js";
 import { VIR_TOOLS as TOOLS } from "./tools.js";
 
@@ -95,12 +95,23 @@ export async function uninstallFromClaudeCode(): Promise<void> {
   ui.row(ui.success(ui.CHECK), ui.text("unregistered from Claude Code"));
 }
 
+export type McpRegistration = "registered" | "not-registered" | "unknown";
+
+// Asks about vir alone: `claude mcp list` health-checks every server first,
+// which can take longer than 15 s. "unknown" = Claude Code is there but the
+// command failed or timed out. Async, so callers can work while it runs.
+export function mcpRegistration(timeoutMs?: number): Promise<McpRegistration> {
+  return new Promise((resolve) => {
+    execFile("claude", ["mcp", "get", "vir"], { encoding: "utf8", timeout: timeoutMs }, (err, stdout, stderr) => {
+      if (err === null) resolve("registered");
+      else if (err.code === "ENOENT" || /No MCP server/i.test(stdout + stderr)) resolve("not-registered");
+      else resolve("unknown");
+    });
+  });
+}
+
 export async function isInstalled(): Promise<boolean> {
-  const res = runClaude(["mcp", "list"]);
-  if (claudeMissing(res) || (res.status ?? -1) !== 0) return false;
-  // `claude mcp list` prints one server per line as "<name>: <command> ...".
-  // Match the `vir` entry on a word boundary so "virtual-x" wouldn't match.
-  return /^\s*vir\b/m.test(res.stdout ?? "");
+  return (await mcpRegistration()) === "registered";
 }
 
 // Codex: print, never write. vir doesn't edit another agent's config; this is

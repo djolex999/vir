@@ -9,6 +9,7 @@ import {
 } from "../pipeline/projects.js";
 import { createClaudeCodeSource } from "./claudeCode.js";
 import { createCodexSource } from "./codex/source.js";
+import type { ScanOptions } from "../pipeline/scanner.js";
 import type { SessionSource, SourceSession } from "./types.js";
 
 export type SourceConfig = Pick<Config, "claudeProjectsDir" | "codexSessionsDir"> &
@@ -52,8 +53,8 @@ export function scanLabel(sources: SessionSource[]): string {
   return `scanning ${sources.map((s) => s.label).join(" + ")}`;
 }
 
-export function scanAll(sources: SessionSource[]): SourceSession[] {
-  return sources.flatMap((s) => s.scan());
+export function scanAll(sources: SessionSource[], opts?: ScanOptions): SourceSession[] {
+  return sources.flatMap((s) => s.scan(opts));
 }
 
 // Same merge semantics as groupByProject: sessions whose sources name the same

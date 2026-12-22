@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import zlib from "node:zlib";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sessionChecks } from "../../diagnostics/doctor.js";
 import { compressedWarning, transcriptFile, transcriptReadable, zstdSupported } from "../../pipeline/transcriptFile.js";
 import { StateDb } from "../../state/db.js";
@@ -118,6 +118,30 @@ describe.skipIf(!zstdSupported)("compressed Codex rollouts", () => {
     expect(createCodexSource(root).scan().map((s) => s.path).sort()).toEqual(
       [plain, join(root, "rollout-whole.jsonl")].sort(),
     );
+  });
+
+  it("an unhashed scan finds the same files and sizes from the header alone", () => {
+    const locked = join(root, "rollout-locked.jsonl.zst");
+    writeFileSync(locked, compress(transcript()));
+    chmodSync(locked, 0o000);
+    writeFileSync(join(root, "rollout-garbage.jsonl.zst"), "not zstd at all");
+    writeFileSync(join(root, "rollout-empty.jsonl.zst"), "");
+    writeFileSync(join(root, "rollout-long.jsonl.zst"), compress(transcript(longReply)));
+    writeFileSync(join(root, "rollout-tiny.jsonl.zst"), compress("{}\n")); // 1-byte size field
+    writeFileSync(join(root, "rollout-both.jsonl.zst"), compress(transcript()));
+    writeFileSync(join(root, "rollout-both.jsonl"), transcript("newer"));
+    writeFileSync(`${plain}.zst`, compress(transcript())); // 2-byte size field
+
+    const src = createCodexSource(root);
+    const hashed = src.scan();
+    const decompress = vi.spyOn(zlib, "zstdDecompressSync");
+    const unhashed = src.scan({ hash: false });
+    expect(decompress).not.toHaveBeenCalled();
+    decompress.mockRestore();
+
+    expect(hashed).toHaveLength(4);
+    expect(unhashed).toEqual(hashed.map((s) => ({ ...s, hash: "" })));
+    expect(hashed.find((s) => s.path === plain)?.size).toBe(Buffer.byteLength(transcript()));
   });
 
   it("the meta line of a large file is read without needing the whole file", () => {

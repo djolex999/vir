@@ -32,25 +32,37 @@ export function readTranscript(path: string): Buffer {
   return out;
 }
 
-// The start of a compressed transcript, without decompressing the rest.
-export function readZstHead(file: string): Buffer {
-  const buf = Buffer.alloc(1024 * 1024);
+function readBytes(file: string, max: number): Buffer {
+  const buf = Buffer.alloc(max);
   const fd = openSync(file, "r");
-  let n: number;
   try {
-    n = readSync(fd, buf, 0, buf.length, 0);
+    return buf.subarray(0, readSync(fd, buf, 0, max, 0));
   } finally {
     closeSync(fd);
   }
+}
+
+// The start of a compressed transcript, without decompressing the rest.
+export function readZstHead(file: string): Buffer {
   // e_continue: the input is cut on purpose, return what it holds.
-  return zlib.zstdDecompressSync(buf.subarray(0, n), {
+  return zlib.zstdDecompressSync(readBytes(file, 1024 * 1024), {
     finishFlush: zlib.constants.ZSTD_e_continue,
   });
+}
+
+// Decompressed size of a compressed transcript, from its header. Throws when
+// the file isn't zstd.
+// shortcut: a file damaged after the header still gets a size, so reports count
+// it while `vir run` skips it; only decompressing it would tell.
+export function zstTranscriptSize(path: string): number {
+  // 18 bytes is the longest zstd frame header.
+  return declaredSize(readBytes(path + ZST, 18)) || readTranscript(path).length;
 }
 
 // Decompressed size from the zstd frame header (RFC 8878 §3.1.1.1); 0 when the
 // writer left it out. Codex always sets it.
 function declaredSize(raw: Buffer): number {
+  if (raw.readUInt32LE(0) !== 0xfd2fb528) throw new Error("not a zstd file");
   const descriptor = raw.readUInt8(4);
   const singleSegment = (descriptor >> 5) & 1;
   const at = 5 + (singleSegment ? 0 : 1) + [0, 1, 2, 4][descriptor & 3]!;

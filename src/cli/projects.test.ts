@@ -1,6 +1,10 @@
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { ConfigSchema, STATE_PATH } from "../config.js";
 import type { ProjectGroup } from "../pipeline/projects.js";
-import { buildProjectsReport, type SessionMetaRow } from "./projects.js";
+import { buildProjectsReport, gatherProjectsReport, type SessionMetaRow } from "./projects.js";
 
 const groups: ProjectGroup[] = [
   {
@@ -144,5 +148,31 @@ describe("buildProjectsReport: temp-folders", () => {
       estCost,
     );
     expect(row).toMatchObject({ decision: "exclude", pending: 0, excluded: 2, estPendingCost: 0, pendingPaths: [] });
+  });
+});
+
+describe("gatherProjectsReport with session rows passed in", () => {
+  it("uses them and never opens (or creates) the database", () => {
+    const root = mkdtempSync(join(tmpdir(), "vir-projects-report-"));
+    try {
+      mkdirSync(join(root, "-code-alpha"));
+      const done = join(root, "-code-alpha", "done.jsonl");
+      const waiting = join(root, "-code-alpha", "waiting.jsonl");
+      writeFileSync(done, "{}");
+      writeFileSync(waiting, "{}");
+      const cfg = ConfigSchema.parse({
+        vaultPath: root,
+        claudeProjectsDir: root,
+        provider: "claude-cli",
+      });
+      const rows = gatherProjectsReport(cfg, [
+        { path: done, hash: "h", skipped: 0, skipReason: null, hasContent: 1 },
+      ]);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ sessions: 2, distilled: 1, pending: 1, pendingPaths: [waiting] });
+      expect(existsSync(STATE_PATH)).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

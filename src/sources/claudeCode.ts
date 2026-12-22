@@ -32,8 +32,8 @@ export function createClaudeCodeSource(
       const rel = relative(root, path);
       return rel.length > 0 && !rel.startsWith("..");
     },
-    scan: () =>
-      scanSessions(root).map((s) => ({ ...s, source: "claude-code" as const })),
+    scan: (opts) =>
+      scanSessions(root, opts).map((s) => ({ ...s, source: "claude-code" as const })),
     category: (path) => classifyTranscript(path, root),
     agentEntrypoint: (path) => sniffAgentEntrypoint(readTranscriptHead(path)),
     projectName: (path) => {
