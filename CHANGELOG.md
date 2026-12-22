@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.40.0 — 2026-12-22
+
+**Notes are now distilled from what you typed, not just from what the agent did.**
+
+- **Your messages reach the distiller.** Claude Code stores most typed messages as plain text, and vir skipped that form: 545 of 780 messages in 150 recent sessions never reached the model that writes the note.
+  - Text the harness injects (skill bodies, compaction summaries, system reminders) stays out, so vir doesn't re-distill its own CLAUDE.md block.
+  - Raw API request lines that Claude Code also logs in transcripts are ignored. On the same 150 sessions, distill input fell from 44.0M to 15.9M characters.
+  - Existing notes are not re-distilled.
+- **The scrubber catches more secrets:** fine-grained GitHub, Stripe, Google, npm and Slack keys, JWTs, PEM private keys, credentials in URLs and `NAME_API_KEY=` lines. It also catches keys right after an escaped newline in tool input, which every key pattern used to miss. It is pattern-based and can't recognize every secret.
+- **`vir dedupe` no longer acts on a stale pair.** If an earlier merge in the same run changed or archived one of the two notes, the pair is skipped. Before, the second merge could drop the first one's content.
+- **An empty or cut-off model reply no longer replaces a note.** It is an error now, for sessions, articles, PDFs, merges and topics. The output cap for sessions, articles, PDFs and merges is 4000 tokens.
+- **Topics in Cyrillic or with long names get their own file.** Every all-Cyrillic topic used to be saved as `topic.md` and overwrite the last one. Re-composing an old topic with non-ASCII letters or a slug over 60 characters creates a new page beside the old one.
+
 ## 0.39.0 — 2026-12-18
 
 **Notes now record which model wrote the session: a `models:` list in the frontmatter.**
