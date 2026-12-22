@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.41.0 — 2026-12-22
 
 **Temp and scratch folders no longer fill `vir projects`.**
 
