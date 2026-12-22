@@ -8,7 +8,7 @@ import type { DistilledRow, StateDb } from "../state/db.js";
 import { StateDb as StateDbImpl } from "../state/db.js";
 import type { DistilledNote, ParsedSession } from "../pipeline/types.js";
 import { VaultWriter, makeSlug } from "../pipeline/writer.js";
-import { buildMergePrompt, mergeNotes } from "./merger.js";
+import { buildMergePrompt, isStalePair, mergeNotes } from "./merger.js";
 
 const llm = vi.hoisted(() => ({ reply: "" }));
 vi.mock("../pipeline/distiller.js", async (importOriginal) => {
@@ -304,5 +304,39 @@ describe("buildMergePrompt", () => {
     expect(prompt).toContain("start with '## Summary'");
     expect(prompt).toContain("Do not repeat the project, category, or date.");
     expect(prompt).not.toContain("- x");
+  });
+});
+
+describe("isStalePair", () => {
+  let dir: string;
+  let db: StateDb;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "vir-stale-"));
+    db = new StateDbImpl(join(dir, "vir.db"));
+    recordNote(db, WINNER, 0.9, "2026-05-02T10:00:00.000Z");
+    recordNote(db, LOSER, 0.8, "2026-05-01T10:00:00.000Z");
+    recordNote(db, NEIGHBOR, 0.7, "2026-05-01T10:00:00.000Z");
+  });
+  afterEach(() => {
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("is false while both notes are as the scan saw them", () => {
+    expect(isStalePair(db, rowOf(db, WINNER.id), rowOf(db, LOSER.id))).toBe(false);
+  });
+
+  it("is true once either note was archived by an earlier pair", () => {
+    const [a, b, c] = [rowOf(db, WINNER.id), rowOf(db, LOSER.id), rowOf(db, NEIGHBOR.id)];
+    db.archive(b.path);
+    expect(isStalePair(db, b, c)).toBe(true);
+    expect(isStalePair(db, a, c)).toBe(false);
+  });
+
+  it("is true once an earlier merge rewrote a note's content", () => {
+    const [a, c] = [rowOf(db, WINNER.id), rowOf(db, NEIGHBOR.id)];
+    db.updateContent(a.path, "## Summary\n\nmerged with the loser");
+    expect(isStalePair(db, a, c)).toBe(true);
   });
 });

@@ -11,6 +11,14 @@ const FILE_TOOLS = new Set([
   "MultiEdit",
 ]);
 
+// What the user typed, without what the harness injected into the same message
+// (skill bodies, compaction summaries, reminders). Reminders carry CLAUDE.md,
+// so keeping them would make vir re-distill its own gotchas.
+function typedText(evt: TranscriptLine, text: string): string {
+  if (evt.isMeta === true || evt.isCompactSummary === true) return "";
+  return text.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, "").trim();
+}
+
 // projectSlug: the decoded project name (projectNameFor) when the caller has
 // it; defaults to the raw encoded transcript dir.
 export function parseSession(
@@ -69,6 +77,12 @@ export function parseSession(
       endedAt = ts;
     }
 
+    // Claude Code also logs its raw API requests here (api-request-blob): the
+    // system prompt, CLAUDE.md and a second copy of the conversation.
+    if (typeof evt.type === "string" && evt.type !== "user" && evt.type !== "assistant") {
+      continue;
+    }
+
     const msg = evt.message ?? evt;
     const role = typeof msg.role === "string" ? msg.role : evt.role;
     const content = msg.content ?? evt.content;
@@ -94,7 +108,8 @@ export function parseSession(
         if (blockType === "text" && typeof b.text === "string") {
           if (role === "assistant") assistantBlocks.push(b.text);
           else if (role === "user") userBlocks.push(b.text);
-          transcriptParts.push(b.text);
+          const kept = role === "user" ? typedText(evt, b.text) : b.text;
+          if (kept.length > 0) transcriptParts.push(kept);
         }
 
         if (blockType === "tool_use") {
@@ -132,7 +147,11 @@ export function parseSession(
       }
     } else if (typeof content === "string") {
       if (role === "assistant") assistantBlocks.push(content);
-      else if (role === "user") userBlocks.push(content);
+      else if (role === "user") {
+        userBlocks.push(content);
+        const kept = typedText(evt, content);
+        if (kept.length > 0) transcriptParts.push(kept);
+      }
     }
   }
 

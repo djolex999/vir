@@ -70,7 +70,8 @@ export async function distillPdf(
       callLLM(cfg, client, {
         prompt: distillPrompt(parsed, body),
         model: distillModel,
-        maxTokens: 1500,
+        maxTokens: 4000,
+        wholeReply: true,
         cost: { stage: "pdf-distill" },
       }),
     )

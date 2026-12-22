@@ -31,6 +31,15 @@ export interface MergeOutcome {
   action: "keep-a" | "keep-b" | "merge";
 }
 
+// Pairs come from one scan, but acting on a pair archives a note and may rewrite
+// the other. A later pair that shares a changed note must not be acted on: it
+// would archive a note in favour of one already gone, or merge from text that
+// predates the first merge.
+export function isStalePair(db: StateDb, a: DistilledRow, b: DistilledRow): boolean {
+  const current = new Map(db.listDistilled().map((r) => [r.path, r.content]));
+  return [a, b].some((r) => current.get(r.path) !== r.content);
+}
+
 export async function mergeNotes(
   cfg: Config,
   db: StateDb,
@@ -90,7 +99,8 @@ async function doMerge(
     callLLM(cfg, client, {
       prompt: buildMergePrompt(winner, loser),
       model,
-      maxTokens: 2000,
+      maxTokens: 4000,
+      wholeReply: true,
       cost: { stage: "dedupe-merge" },
     }),
   );

@@ -3,6 +3,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import type { Config } from "../config.js";
 import {
   buildAnthropicParams,
+  callKie,
   callLLM,
   isRetryable,
   ModelRefusalError,
@@ -73,5 +74,58 @@ describe("callLLM on a refusal", () => {
     await expect(
       callLLM(cfg, client, { prompt: "P", model: "claude-haiku-5-5", maxTokens: 40 }),
     ).resolves.toBe("Fix PATH lookup");
+  });
+});
+
+describe("callLLM on an empty or cut-off reply", () => {
+  const cfg = { provider: "anthropic" } as Config;
+  const reply = (stop_reason: string, text: string): Anthropic =>
+    ({
+      messages: {
+        create: async () => ({
+          stop_reason,
+          content: text === "" ? [] : [{ type: "text", text }],
+          usage: { input_tokens: 10, output_tokens: 4 },
+        }),
+      },
+    }) as unknown as Anthropic;
+  const call = (client: Anthropic, extra: object = {}): Promise<string> =>
+    callLLM(cfg, client, {
+      prompt: "P", model: "claude-sonnet-5", maxTokens: 40, cost: { stage: "distill" }, ...extra,
+    });
+
+  it("throws on an empty reply instead of letting it replace a note", async () => {
+    await expect(call(reply("end_turn", ""))).rejects.toThrow(/empty reply/);
+    await expect(call(reply("end_turn", "  \n"))).rejects.toThrow(/empty reply/);
+  });
+
+  it("does not fail a reachability probe over an empty reply", async () => {
+    await expect(call(reply("max_tokens", ""), { cost: undefined })).resolves.toBe("");
+  });
+
+  it("throws on a cut-off reply when the caller needs a whole note", async () => {
+    await expect(call(reply("max_tokens", "## Summary\nhalf"), { wholeReply: true })).rejects.toThrow(/cut off/);
+  });
+
+  it("still returns a cut-off reply to callers that can use a partial one", async () => {
+    await expect(call(reply("max_tokens", "partial"))).resolves.toBe("partial");
+  });
+});
+
+describe("callKie reply shape", () => {
+  const kie = (body: object) =>
+    callKie({
+      apiKey: "k", model: "claude-sonnet-4-6", maxTokens: 10, prompt: "P",
+      fetchImpl: async () => new Response(JSON.stringify(body), { status: 200 }),
+    });
+
+  it("reads every text block, not just the first block", async () => {
+    const r = await kie({ content: [{ type: "thinking" }, { type: "text", text: "a" }, { type: "text", text: "b" }] });
+    expect(r.text).toBe("a\nb");
+  });
+
+  it("reports a reply stopped at the token cap", async () => {
+    expect((await kie({ stop_reason: "max_tokens", content: [{ type: "text", text: "a" }] })).truncated).toBe(true);
+    expect((await kie({ stop_reason: "end_turn", content: [{ type: "text", text: "a" }] })).truncated).toBe(false);
   });
 });

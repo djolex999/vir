@@ -50,3 +50,63 @@ describe("scrub — other users' home paths", () => {
     expect(scrub("ran /usr/bin/node in /home")).toBe("ran /usr/bin/node in /home");
   });
 });
+
+describe("scrub — secret formats", () => {
+  // Assembled at runtime so secret scanners don't flag this file.
+  const body = "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8";
+  const cases: Record<string, string> = {
+    "GitHub fine-grained PAT": `github_pat_${body}`,
+    "GitHub server token": `ghs_${body}`,
+    "Stripe live key": `${"sk_"}live_${body}`,
+    "Stripe webhook secret": `${"whsec"}_${body}`,
+    "Google API key": `AIza${body}`,
+    "npm token": `npm_${body}`,
+    "Slack token": `${"xox"}b-123456789012-${body}`,
+    JWT: `eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.${body}`,
+    "Anthropic key": `sk-ant-api03-${body}`,
+    "classic GitHub PAT": `ghp_${body}`,
+    "env API key": `KIE_API_KEY=${body}`,
+    "env password": `DB_PASSWORD="${body}"`,
+    "env secret with suffix": `JWT_SECRET_KEY: ${body}`,
+    "quoted object value": `{ apiKey: "${body}" }`,
+    "URL credentials": `postgres://app:${body}@localhost:5432/db`,
+    "bearer with base64 characters": `Authorization: Bearer abc/def+${body}`,
+    "PEM private key": `-----BEGIN PRIVATE KEY-----\n${body}\n${body}\n-----END PRIVATE KEY-----`,
+    "PEM cut before its end": `-----BEGIN RSA PRIVATE KEY-----\n${body}\n${body}`,
+  };
+
+  for (const [name, secret] of Object.entries(cases)) {
+    it(`redacts a ${name}, plain and JSON-escaped`, () => {
+      expect(scrub(`before\n${secret}\nafter`)).not.toContain(body);
+      // Tool inputs reach the scrubber through JSON.stringify, where a newline
+      // is the two characters \\n directly in front of the key.
+      const escaped = scrub(JSON.stringify({ content: `before\n${secret}\nafter` }));
+      expect(escaped).not.toContain(body);
+      expect(escaped).toContain("after");
+    });
+  }
+
+  it("leaves code that only names a secret untouched", () => {
+    for (const code of [
+      "const JWT_SECRET = process.env.JWT_SECRET;",
+      "API_KEY=$KIE_API_KEY",
+      "API_KEY=<your-key-here>",
+      "const API_KEY = readApiKey(config)",
+      "interface A { password: string; token: string | null }",
+      "MAX_TOKENS=250000000",
+      "JWT_SECRET= OPENAI_API_KEY= RESEND_API_KEY=",
+      "const token = await getAccessToken(user);",
+      "curl http://localhost:3000/users/@me",
+      "postgres://${user}:${pass}@host/db",
+      "the -----BEGIN PRIVATE KEY----- header must survive",
+    ]) {
+      expect(scrub(code)).toBe(code);
+    }
+  });
+
+  it("stays fast on a long unbroken blob", () => {
+    const t0 = Date.now();
+    scrub("a".repeat(400_000) + " " + "eyJ".repeat(50_000));
+    expect(Date.now() - t0).toBeLessThan(2000);
+  });
+});

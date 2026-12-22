@@ -86,6 +86,31 @@ describe("composeSlug", () => {
   });
 });
 
+describe("composeSlug keeps different topics apart", () => {
+  it("gives non-Latin topics their own slugs", () => {
+    const a = composeSlug("кеширање упита");
+    expect(a).not.toBe(composeSlug("ротација токена"));
+    expect(a).toMatch(/^topic-[0-9a-f]{8}$/);
+  });
+
+  it("does not collapse topics that differ only in dropped letters", () => {
+    expect(composeSlug("React грешке")).not.toBe(composeSlug("React хукови"));
+    expect(composeSlug("React грешке")).toMatch(/^react-[0-9a-f]{8}$/);
+  });
+
+  it("does not collapse long topics that share their first 60 characters", () => {
+    const head = "word ".repeat(20);
+    const a = composeSlug(`${head}alpha`);
+    expect(a).not.toBe(composeSlug(`${head}beta`));
+    expect(a.length).toBeLessThanOrEqual(60);
+  });
+
+  it("ignores case and Unicode form, as the ASCII slug does", () => {
+    expect(composeSlug("Кеширање")).toBe(composeSlug("кеширање"));
+    expect(composeSlug("Čuvanje")).toBe(composeSlug("Čuvanje".normalize("NFD")));
+  });
+});
+
 describe("composeRelPath", () => {
   it("files topic pages under topics/<slug>.md", () => {
     expect(composeRelPath("auth-flow-patterns")).toBe(

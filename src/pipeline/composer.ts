@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { basename, join, relative } from "node:path";
 import type { Config } from "../config.js";
 import type { StateDb } from "../state/db.js";
@@ -54,10 +55,19 @@ export interface ComposeResult {
 // ── pure builders (unit-tested in composer.test.ts) ──────────────────────────
 
 // Slug is keyed off the topic text alone (no hash suffix): the topic IS the
-// identity, so re-composing the same topic overwrites the same note.
+// identity, so re-composing the same topic overwrites the same note. When the
+// slug can't carry the whole topic (non-ASCII letters dropped, or cut at 60),
+// a hash of the topic goes on the end: otherwise every Cyrillic topic is
+// "topic" and composing one overwrites another.
 export function composeSlug(topic: string): string {
-  const base = kebab(topic).slice(0, 60).replace(/-+$/, "");
-  return base.length > 0 ? base : "topic";
+  const text = topic.normalize("NFC");
+  const full = kebab(text);
+  const lossy = full.length > 60 || /[^\x00-\x7f]/.test(text.replace(/[^\p{L}\p{N}]/gu, ""));
+  if (!lossy) return full.length > 0 ? full : "topic";
+  const id = text.toLowerCase().trim().replace(/\s+/g, " ");
+  const hash = createHash("sha256").update(id).digest("hex").slice(0, 8);
+  const base = full.slice(0, 51).replace(/-+$/, "");
+  return `${base.length > 0 ? base : "topic"}-${hash}`;
 }
 
 export function composeRelPath(slug: string, dir: string = TOPICS_SUBDIR): string {
@@ -241,6 +251,7 @@ export async function composeFromSources(
       prompt,
       model,
       maxTokens: COMPOSE_MAX_TOKENS,
+      wholeReply: true,
       cost: { session: slug, project: "topics", stage: "compose" },
     }),
   );
