@@ -90,6 +90,10 @@ Things to know about Codex:
 - **New Codex projects start undecided.** Codex sessions run larger than
   Claude Code's, so nothing is distilled until you include a project. Run
   `vir run --dry-run` first to see the estimate, then `vir projects`.
+- **Compressed sessions need Node 22.15 or newer.** Codex compresses older
+  sessions to `.jsonl.zst`. vir reads them like plain ones, and a session that
+  gets compressed later is not distilled again. On an older Node vir skips them
+  and says how many.
 - **Archived Codex threads are not distilled.** vir reads
   `~/.codex/sessions/` only; archiving a thread moves it out of reach.
 - **No API key needed with a ChatGPT plan:** `provider: "codex-cli"`

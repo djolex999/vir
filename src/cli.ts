@@ -20,6 +20,7 @@ import { buildSources, resolveSource, scanAll } from "./sources/registry.js";
 import { scoreSession } from "./pipeline/filter.js";
 import { scrub } from "./pipeline/scrubber.js";
 import { filterToolCalls } from "./pipeline/toolCallFilter.js";
+import { compressedWarning } from "./pipeline/transcriptFile.js";
 import { Distiller } from "./pipeline/distiller.js";
 import { acquireLock, LockHeldError, releaseLock } from "./pipeline/lock.js";
 import { loadIndex, searchWithOutcome, vaultRoot } from "./search/retriever.js";
@@ -938,6 +939,11 @@ projectsCmd
       }
       ui.header("projects");
       ui.blank();
+      const unread = compressedWarning(cfg.codexSessionsDir);
+      if (unread !== null) {
+        ui.line(ui.warn(`  ${unread}`));
+        ui.blank();
+      }
       if (rows.length === 0) {
         ui.line(ui.dim("  no projects found under the Claude projects dir"));
         return;

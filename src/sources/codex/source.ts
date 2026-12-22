@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join, relative, sep } from "node:path";
 import { encodeSegment, tempAwareName } from "../../pipeline/projects.js";
 import { scanSessions } from "../../pipeline/scanner.js";
+import { readZstHead, transcriptFile, ZST } from "../../pipeline/transcriptFile.js";
 import type { SessionSource } from "../types.js";
 import { parseCodexSession } from "./parser.js";
 
@@ -18,13 +19,15 @@ const META_CAP = 1024 * 1024;
 
 // First line only. readTranscriptHead doesn't fit: it waits for a
 // type:"user" line Codex never writes.
-export function readCodexMeta(path: string): CodexMeta | null {
-  let fd: number;
-  try {
-    fd = openSync(path, "r");
-  } catch {
-    return null;
+function readFirstLine(path: string): Buffer | null {
+  const file = transcriptFile(path);
+  if (file.endsWith(ZST)) {
+    const head = readZstHead(file);
+    const nl = head.indexOf(0x0a);
+    const line = nl === -1 ? head : head.subarray(0, nl);
+    return line.length > META_CAP ? null : line;
   }
+  const fd = openSync(file, "r");
   try {
     const chunks: Buffer[] = [];
     let total = 0;
@@ -38,8 +41,17 @@ export function readCodexMeta(path: string): CodexMeta | null {
       if (nl !== -1) break;
       if (total > META_CAP) return null;
     }
-    if (total === 0 || total > META_CAP) return null;
-    const evt = JSON.parse(Buffer.concat(chunks).toString("utf8")) as {
+    return total > META_CAP ? null : Buffer.concat(chunks);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+export function readCodexMeta(path: string): CodexMeta | null {
+  try {
+    const line = readFirstLine(path);
+    if (line === null) return null;
+    const evt = JSON.parse(line.toString("utf8")) as {
       type?: unknown;
       payload?: Record<string, unknown>;
     };
@@ -52,8 +64,6 @@ export function readCodexMeta(path: string): CodexMeta | null {
     };
   } catch {
     return null;
-  } finally {
-    closeSync(fd);
   }
 }
 
@@ -94,7 +104,7 @@ export function createCodexSource(
       const rel = relative(root, path);
       return rel.length > 0 && !rel.startsWith("..");
     },
-    scan: () => scanSessions(root).map((s) => ({ ...s, source: "codex" as const })),
+    scan: () => scanSessions(root, { zst: true }).map((s) => ({ ...s, source: "codex" as const })),
     // Subagent/guardian threads carry an object `source`; humans a string.
     category: (path) => {
       const m = meta(path);

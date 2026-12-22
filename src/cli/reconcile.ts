@@ -1,5 +1,4 @@
 import chalk from "chalk";
-import { existsSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 import { stdin, stdout } from "node:process";
 import type { Config } from "../config.js";
@@ -13,6 +12,7 @@ import { buildSources, resolveSource } from "../sources/registry.js";
 import type { SessionSource } from "../sources/types.js";
 import { scrub } from "../pipeline/scrubber.js";
 import { filterToolCalls } from "../pipeline/toolCallFilter.js";
+import { transcriptReadable } from "../pipeline/transcriptFile.js";
 import { VaultWriter } from "../pipeline/writer.js";
 import { distillOneSession } from "../pipeline/distillSession.js";
 import {
@@ -163,7 +163,7 @@ export function summarizeReconcileTargets(
     if (hadCostRecord) collateralCount += 1;
 
     let estimatedCost = 0;
-    const missing = !existsSync(t.path);
+    const missing = !transcriptReadable(t.path);
     // Subscription path: retries cost quota, not dollars — estimate stays 0.
     if (!isSubscriptionProvider(cfg.provider) && !missing) {
       try {
@@ -260,7 +260,7 @@ export async function runReconcile(
     const targets: SessionRow[] = [];
     const gatedBy = new Map<SkipReason, number>();
     for (const t of candidates) {
-      const gate = existsSync(t.path) ? reconcileGate(t, cfg, sources) : null;
+      const gate = transcriptReadable(t.path) ? reconcileGate(t, cfg, sources) : null;
       if (gate === null) {
         targets.push(t);
         continue;
@@ -373,7 +373,7 @@ export async function runReconcile(
     let missingFile = 0;
 
     for (const t of targets) {
-      if (!existsSync(t.path)) {
+      if (!transcriptReadable(t.path)) {
         if (handleMissingSource(t, (p) => db.clearError(p)) === "restored") {
           recovered += 1;
           ui.row(
