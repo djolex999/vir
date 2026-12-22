@@ -231,7 +231,7 @@ worse results, not better."_ Fair. Vir addresses it in layers:
 - **Each source is its own galaxy.** Captures and meeting notes link to their
   own hub and their project, plus a few strong bridges to notes in other
   sources (`vir bridges`, free). In search, your own notes come first and
-  each galaxy gets at most two places.
+  each galaxy gets at most two places, or more when your notes leave room.
 - **Topic synthesis** via `vir compose "<topic>"`. Embedding-searches the
   vault for related notes and synthesizes them into a single topic page under
   `topics/`, with each source wikilinked so it backlinks in Obsidian's graph.

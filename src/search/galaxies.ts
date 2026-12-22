@@ -8,7 +8,9 @@ const MAX_PER_GALAXY = 2;
 const GUEST_SHARE = 0.4;
 
 export function galaxyOf(title: string): string | null {
-  const dir = title.split("/")[0] ?? "";
+  // The folder the note is in: a note still filed under an old vault location
+  // has a longer path but is no less a guest.
+  const dir = title.split("/").at(-2) ?? "";
   return GALAXIES.has(dir) ? dir : null;
 }
 

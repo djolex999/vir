@@ -1283,8 +1283,6 @@ async function runEmbeddingSweep(
       const rules = await backfillInsightEmbeddings(db, provider);
       if (rules > 0) fileLog(`embedding sweep: backfilled ${rules} accepted rule(s)`);
     }
-    const linked = linkGalaxies(db, writer);
-    if (linked.updated > 0) fileLog(`galaxies: ${linked.bridges.length} bridge(s), ${linked.updated} note(s) relinked`);
     if (sweep.ran) {
       if (sweep.embedded > 0 || sweep.errors > 0) {
         fileLog(
@@ -1311,6 +1309,15 @@ async function runEmbeddingSweep(
     }
   } catch (err) {
     fileLog(`embedding sweep failed: ${(err as Error).message}`);
+  }
+  // Its own try: a failed sweep still leaves links to refresh, and the reverse.
+  try {
+    const { bridges, updated, failed } = linkGalaxies(db, writer);
+    if (updated > 0 || failed > 0) {
+      fileLog(`galaxies: ${bridges.length} bridge(s), ${updated} note(s) relinked, ${failed} failed`);
+    }
+  } catch (err) {
+    fileLog(`galaxies: linking failed: ${(err as Error).message}`);
   }
 }
 

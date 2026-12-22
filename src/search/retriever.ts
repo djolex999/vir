@@ -1,3 +1,4 @@
+import { stripConnections } from "../ingest/connections.js";
 import { galaxyOf, splitGalaxies } from "./galaxies.js";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -90,6 +91,14 @@ export function isVerified(raw: string): boolean {
   return /(^|\n)\s*verified:\s*true\s*(\r?\n|$)/i.test(m[1]);
 }
 
+export interface SearchOptions {
+  // Which hits the caller wants. Own notes are ranked `pool` deep and then
+  // filtered; ingested notes are filtered first, so the few places they get
+  // go to notes that match.
+  keep?: (hit: SearchHit) => boolean;
+  pool?: number;
+}
+
 export interface SearchOutcome {
   hits: SearchHit[];
   method: "embedding" | "tfidf";
@@ -133,16 +142,15 @@ export async function searchWithOutcome(
   db: StateDb,
   query: string,
   topK = 8,
-  opts: { split?: boolean } = {},
+  opts: SearchOptions = {},
 ): Promise<SearchOutcome> {
-  const split = opts.split ?? true;
   const provider = await resolveEmbeddingProvider(cfg.embeddingProvider);
   if (provider) {
-    const attempt = await searchByEmbedding(cfg, db, query, topK, provider, split);
+    const attempt = await searchByEmbedding(cfg, db, query, topK, provider, opts);
     // If embeddings produced at least one match above the floor, take it.
     // Otherwise fall through to TF-IDF: low cosine on every doc means the
     // query is semantically off; lexical overlap might still find a match.
-    if (attempt.hits.length > 0) {
+    if (attempt.candidates > 0) {
       return {
         hits: attempt.hits,
         method: "embedding",
@@ -158,7 +166,7 @@ export async function searchWithOutcome(
         },
       };
     }
-    const fallback = searchByTfIdf(cfg, query, topK, split);
+    const fallback = searchByTfIdf(cfg, query, topK, opts);
     return {
       hits: fallback.hits,
       method: "tfidf",
@@ -172,7 +180,7 @@ export async function searchWithOutcome(
   }
   // TF-IDF is the supported floor, not a degraded state — but the caller must
   // be able to say "no provider" rather than "embeddings failed".
-  const floor = searchByTfIdf(cfg, query, topK, split);
+  const floor = searchByTfIdf(cfg, query, topK, opts);
   return {
     hits: floor.hits,
     method: "tfidf",
@@ -202,7 +210,7 @@ async function searchByEmbedding(
   query: string,
   topK: number,
   provider: EmbeddingProvider,
-  split: boolean,
+  opts: SearchOptions,
 ): Promise<{
   hits: SearchHit[];
   error: string | null;
@@ -265,15 +273,16 @@ async function searchByEmbedding(
   // `retrievalDiversity` is user-facing (1.0 = pure diversity) so the config
   // number reads naturally as "how much diversity". mmrRerank uses the standard
   // MMR convention where lambda is the *relevance* weight, so invert here.
-  const rank = (pool: typeof raw): SearchHit[] =>
+  const keep = opts.keep ?? (() => true);
+  const rank = (pool: typeof raw, depth: number): SearchHit[] =>
     mmrRerank(
-      boostVerifiedInWindow(pool, VERIFIED_WINDOW_FACTOR * topK).map((e) => ({
+      boostVerifiedInWindow(pool, VERIFIED_WINDOW_FACTOR * depth).map((e) => ({
         docId: e.row.filePath,
         score: e.score,
         embedding: e.row.embedding,
         content: e.content,
       })),
-      topK,
+      depth,
       1 - cfg.retrievalDiversity,
     ).map((c) => ({
       filePath: c.docId,
@@ -283,9 +292,12 @@ async function searchByEmbedding(
       method: "embedding" as const,
     }));
 
-  const isGuest = (e: (typeof raw)[number]): boolean => split && galaxyOf(relative(root, e.row.filePath)) !== null;
-  const guests = rank(raw.filter(isGuest)).sort((a, b) => b.score - a.score);
-  const hits = splitGalaxies(rank(raw.filter((e) => !isGuest(e))), guests, topK);
+  const guest = (e: (typeof raw)[number]): boolean => galaxyOf(relative(root, e.row.filePath)) !== null;
+  const home = rank(raw.filter((e) => !guest(e)), opts.pool ?? topK).filter(keep);
+  const guests = rank(raw.filter(guest), Number.MAX_SAFE_INTEGER)
+    .filter(keep)
+    .sort((a, b) => b.score - a.score);
+  const hits = splitGalaxies(home, guests, topK);
   return { hits, error: null, excluded, candidates: raw.length };
 }
 
@@ -334,22 +346,24 @@ function searchByTfIdf(
   cfg: Config,
   query: string,
   topK: number,
-  split: boolean,
+  opts: SearchOptions,
 ): { hits: SearchHit[]; candidates: number } {
   const docs = loadIndex(cfg);
   // Score everything, slice here: the full match count is the `candidates`
   // telemetry for the query log. Same sort, same slice — ranking unchanged.
   const scored = searchTfIdf(docs, query, docs.length);
   const root = vaultRoot(cfg);
-  const isGuest = (d: ScoredDoc): boolean => split && galaxyOf(d.title) !== null;
-  const picked = splitGalaxies(scored.filter((d) => !isGuest(d)), scored.filter(isGuest), topK);
-  const hits = picked.map((d) => ({
+  const toHit = (d: ScoredDoc): SearchHit => ({
     filePath: join(root, d.relPath),
     title: d.title,
     content: d.raw,
     score: d.score,
     method: "tfidf" as const,
-  }));
+  });
+  const keep = opts.keep ?? (() => true);
+  const home = scored.filter((d) => galaxyOf(d.title) === null).slice(0, opts.pool ?? topK);
+  const guests = scored.filter((d) => galaxyOf(d.title) !== null);
+  const hits = splitGalaxies(home.map(toHit).filter(keep), guests.map(toHit).filter(keep), topK);
   return { hits, candidates: scored.length };
 }
 
@@ -387,7 +401,7 @@ export function loadIndex(cfg: Config): IndexedDoc[] {
     }
     // Connect-pass rules are servable only once the owner accepted them.
     if (rel.startsWith("insights/") && frontmatterStatus(raw) !== "accepted") continue;
-    const text = stripMarkdown(raw);
+    const text = stripMarkdown(stripConnections(raw));
     const tokens = tokenize(text);
     const tf = termFrequency(tokens);
     docs.push({

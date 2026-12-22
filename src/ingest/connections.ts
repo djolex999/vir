@@ -6,51 +6,70 @@ import type { EmbeddingRow, StateDb } from "../state/db.js";
 import { strongBridges } from "./bridges.js";
 
 // Every ingested note file ends with this block: its galaxy's hub, its project
-// and its bridges. It is only in the file. The DB content and the vector stay
-// as ingested, so a new link never means re-embedding.
-const MARKER = "<!-- vir:connections -->";
-const BRIDGES = "Connects to: ";
+// and its bridges. It is only in the file, never in the DB content, an
+// embedding or the word index, so links can't influence what gets linked.
+// Exact shape only: anything else between the markers is the user's text.
+const BLOCK =
+  /^<!-- vir:connections -->\nCategory: \[\[(?:capture|meeting)\]\](?:\nProject: \[\[[^\]\n]*\]\])?(?:\nConnects to: (.*))?$/gm;
 
-export function withConnections(
-  content: string,
-  note: { source: string; project: string | null },
-  bridges: string | null,
-): string {
-  const lines = [MARKER, `Category: [[${note.source === "capture" ? "capture" : "meeting"}]]`];
-  const project = note.project ? kebab(note.project) : "";
-  if (project) lines.push(`Project: [[${project}]]`);
-  if (bridges) lines.push(BRIDGES + bridges);
-  return `${content.trimEnd()}\n\n${lines.join("\n")}\n`;
+interface LinkedNote {
+  content: string; // as ingested; may itself contain something shaped like a block
+  source: string;
+  project: string | null;
 }
 
-// The links a file has now, so a re-ingest doesn't drop them. The last marker
-// is ours: text above it is the note, which may contain anything.
-export function currentBridges(path: string): string | null {
-  if (!existsSync(path)) return null;
-  const text = readFileSync(path, "utf8");
-  const at = text.lastIndexOf(MARKER);
-  if (at === -1) return null;
-  const line = text.slice(at).split("\n").find((l) => l.startsWith(BRIDGES));
-  return line ? line.slice(BRIDGES.length) : null;
+function renderBlock(note: LinkedNote, bridges: string | null): string {
+  const lines = ["<!-- vir:connections -->", `Category: [[${note.source === "capture" ? "capture" : "meeting"}]]`];
+  const project = note.project ? kebab(note.project) : "";
+  if (project) lines.push(`Project: [[${project}]]`);
+  if (bridges) lines.push(`Connects to: ${bridges}`);
+  return lines.join("\n");
+}
+
+// vir's own block in a note file: the last one, and only if the file has more
+// of them than the ingested text does.
+function ownBlock(text: string, content: string): RegExpMatchArray | null {
+  const found = [...text.matchAll(BLOCK)];
+  return found.length > [...content.matchAll(BLOCK)].length ? (found.at(-1) ?? null) : null;
+}
+
+export function bridgesIn(text: string, content: string): string | null {
+  return ownBlock(text, content)?.[1] ?? null;
+}
+
+// Replace only the block, or add one at the end. Everything else in the file
+// is the user's, including edits made since the ingest.
+export function setConnections(text: string, note: LinkedNote, bridges: string | null): string {
+  const block = renderBlock(note, bridges);
+  const own = ownBlock(text, note.content);
+  if (own?.index === undefined) return `${text.trimEnd()}\n\n${block}\n`;
+  return text.slice(0, own.index) + block + text.slice(own.index + own[0].length);
+}
+
+export function stripConnections(text: string): string {
+  const last = [...text.matchAll(BLOCK)].at(-1);
+  return last?.index === undefined ? text : text.slice(0, last.index) + text.slice(last.index + last[0].length);
 }
 
 export interface LinkResult {
   bridges: Array<{ from: string; to: string; strength: number }>;
   updated: number;
+  failed: number;
 }
 
-// Recompute the bridges and rewrite the note files whose block changed. Free
-// and local. A note without a vector keeps its links; a file the user deleted
-// stays deleted.
+// Recompute the bridges and update the note files whose block changed. Free
+// and local. A note that can't be compared keeps its links; a file the user
+// deleted stays deleted; a file in another vault is never touched.
 export function linkGalaxies(db: StateDb, writer: VaultWriter, opts: { dry?: boolean } = {}): LinkResult {
   const root = writer.rootDir;
-  const ingested = db.getMeetingEmbeddings();
+  const here = (path: string): boolean => !relative(root, path).startsWith("..") && existsSync(path);
+  const ingested = db.getMeetingEmbeddings().filter((r) => here(r.filePath));
   const captures = ingested.filter((r) => r.category === "capture");
   const meetings = ingested.filter((r) => r.category === "meeting");
-  const home = db.getEmbeddings(root);
+  const home = db.getEmbeddings(root).filter((r) => here(r.filePath));
 
   const links = new Map<string, string[]>();
-  const result: LinkResult = { bridges: [], updated: 0 };
+  const result: LinkResult = { bridges: [], updated: 0, failed: 0 };
   const join = (from: EmbeddingRow[], to: EmbeddingRow[]): void => {
     // Vectors from different models can't be compared
     for (const model of new Set(from.map((r) => r.embeddingModel))) {
@@ -67,14 +86,22 @@ export function linkGalaxies(db: StateDb, writer: VaultWriter, opts: { dry?: boo
   join(meetings, home);
   join(captures, meetings);
 
-  const computed = new Set(home.length > 0 ? ingested.map((r) => r.filePath) : []);
+  const homeModels = new Set(home.map((r) => r.embeddingModel));
+  const compared = new Set(ingested.filter((r) => homeModels.has(r.embeddingModel)).map((r) => r.filePath));
   for (const m of db.listMeetings()) {
-    if (!existsSync(m.notePath)) continue;
-    const bridges = computed.has(m.notePath) ? (links.get(m.notePath)?.join(", ") ?? null) : currentBridges(m.notePath);
-    const next = withConnections(m.content, m, bridges);
-    if (readFileSync(m.notePath, "utf8") === next) continue;
-    result.updated += 1;
-    if (!opts.dry) writeFileSync(m.notePath, next);
+    if (!here(m.notePath)) continue;
+    try {
+      const text = readFileSync(m.notePath, "utf8");
+      const bridges = compared.has(m.notePath)
+        ? (links.get(m.notePath)?.join(", ") ?? null)
+        : bridgesIn(text, m.content);
+      const next = setConnections(text, m, bridges);
+      if (next === text) continue;
+      if (!opts.dry) writeFileSync(m.notePath, next);
+      result.updated += 1;
+    } catch {
+      result.failed += 1; // one unreadable or read-only file must not stop the others
+    }
   }
   return result;
 }

@@ -136,7 +136,7 @@ function categoryOf(
   return CATEGORY_DIRS[key] ?? "pattern";
 }
 
-// Maps retriever SearchHits (already ordered by score desc) onto the wire
+// Maps retriever SearchHits (in rank order: own notes first, then ingested ones) onto the wire
 // schema. Pure: derives every field from the hit's path + frontmatter + body.
 // Topic pages (`vir compose`) flow through with category `topic`: the plugin
 // parses categories permissively (raw JSON.parse, no enum validation; an unknown

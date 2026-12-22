@@ -7,6 +7,9 @@ const caps = (n: number, from = 0.9) => Array.from({ length: n }, (_, i) => h(`c
 const titles = (xs: Array<{ title: string }>): string[] => xs.map((x) => x.title);
 
 describe("galaxyOf", () => {
+  it("still knows a note whose path points at an old vault", () => {
+    expect(galaxyOf("../../old/vir/meetings/x")).toBe("meetings");
+  });
   it("knows ingested folders and treats the rest as home", () => {
     expect(["captures/x", "meetings/x", "patterns/x", "articles/x"].map(galaxyOf)).toEqual(["captures", "meetings", null, null]);
   });

@@ -10,9 +10,13 @@ export async function bridgesCommand(opts: { dryRun?: boolean }): Promise<void> 
   await withPipelineLock(async () => {
     const db = new StateDb();
     try {
-      const { bridges, updated } = linkGalaxies(db, new VaultWriter(cfg, db), { dry: opts.dryRun === true });
+      const { bridges, updated, failed } = linkGalaxies(db, new VaultWriter(cfg, db), { dry: opts.dryRun === true });
       for (const b of bridges) ui.line(`  ${b.strength.toFixed(2)}  ${b.from}  ${ui.dim("->")}  ${b.to}`);
       ui.line(`${bridges.length} bridge(s), ${updated} note file(s) ${opts.dryRun ? "would change" : "updated"}`);
+      if (failed > 0) {
+        ui.line(ui.warn(`${failed} note file(s) could not be read or written`));
+        process.exitCode = 1;
+      }
     } finally {
       db.close();
     }
