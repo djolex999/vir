@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.44.1 — 2026-12-22
 
 - **Keyword search finds more.** It now matches Cyrillic and Latin letters with diacritics, text in inline code, and names like `NODE_MODULE_VERSION`. A verified note still wins a near-tie, but no longer jumps ahead of much better matches.
 - **`vir schedule install` and `uninstall` can't wipe your cron jobs (Linux).** If the crontab can't be read, they stop with an error and change nothing. Before, a failed read counted as an empty crontab.
