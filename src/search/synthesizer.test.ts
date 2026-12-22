@@ -85,6 +85,11 @@ describe("buildSynthesisPrompt with captures", () => {
     }
   });
 
+  it("fences a topic page that was built from captures", () => {
+    const page = { title: "topics/x", score: 1, content: "---\ntype: topic\nexternal_sources: true\n---\nbody" } as SearchHit;
+    expect(buildSynthesisPrompt("q", [page])).toContain("### topics/x (score: 1, external content)\n<external_note>");
+  });
+
   it("adds nothing when no capture is among the hits", () => {
     const own = { title: "patterns/a", score: 1, content: "---\ntype: note\n---\nmentions type: capture" } as SearchHit;
     expect(buildSynthesisPrompt("q", [own])).not.toMatch(/external/i);

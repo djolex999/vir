@@ -256,6 +256,20 @@ describe("ingestNote --source capture", () => {
   });
 });
 
+describe("index.md rebuild", () => {
+  it("keeps captures and meetings, and removing one leaves the other's row", async () => {
+    const m = await ingestNote(src, "muninn", {}, { db, writer });
+    const c = await ingestNote(captureFile("a.md"), "capture", {}, { db, writer });
+    writer.regenerateIndex();
+    const index = (): string => readFileSync(join(cfg.vaultPath, "vir", "index.md"), "utf8");
+    expect(index()).toContain("| Zeppelin post | article | virgram | [[captures/0b9f7c1e-1111-4222-8333-444455556666|Zeppelin post]] |");
+    expect(index()).toContain("| 2026-11-20 | Launch sync | meeting | meeting | [[meetings/2026-11-20-0930-launch-sync|Launch sync]] |");
+    removeNote(c.id, "capture", { db, writer });
+    expect(index()).not.toContain(c.id);
+    expect(index()).toContain(m.id);
+  });
+});
+
 describe("removeNote", () => {
   const indexText = (): string => readFileSync(join(cfg.vaultPath, "vir", "index.md"), "utf8");
 

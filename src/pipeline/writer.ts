@@ -610,6 +610,17 @@ export class VaultWriter {
         link: `[[${rel}|${t.title}]]`,
       });
     }
+    // Notes handed over by `vir ingest`, labelled as writeMeeting labels them.
+    for (const m of this.db.listMeetings()) {
+      const rel = relative(this.root, m.notePath).replace(/\.md$/, "");
+      entries.push({
+        date: (m.date ?? m.ingestedAt).slice(0, 10),
+        topic: m.title,
+        category: m.kind ?? "meeting",
+        project: m.project ?? (m.source === "capture" ? "capture" : "meeting"),
+        link: `[[${rel}|${m.title}]]`,
+      });
+    }
     entries.sort((x, y) => y.date.localeCompare(x.date));
     const header =
       "# vir — Distilled Knowledge\n\n" +

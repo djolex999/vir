@@ -6,7 +6,7 @@ import {
   withRateLimitRetry,
 } from "../pipeline/distiller.js";
 import type { NoteStatus } from "./noteStatus.js";
-import { EXTERNAL_RULE, fenceExternal, isCapture } from "./external.js";
+import { EXTERNAL_RULE, fenceExternal, isExternal } from "./external.js";
 import type { SearchHit } from "./retriever.js";
 
 // Statuses shown to the synthesizer. "unchecked" is left off, so a prompt
@@ -30,7 +30,7 @@ export function buildSynthesisPrompt(
   let external = false;
   const notes = hits
     .map((h) => {
-      if (isCapture(h.content)) {
+      if (isExternal(h.content)) {
         external = true;
         return `### ${h.title} (score: ${h.score}, external content)\n${fenceExternal(h.content.trim())}`;
       }

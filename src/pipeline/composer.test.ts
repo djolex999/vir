@@ -200,6 +200,16 @@ describe("buildComposeFrontmatter", () => {
     expect(fm).toContain("updated: 2026-05-29");
   });
 
+  it("marks a page built from captures, so later prompts still fence it", () => {
+    expect(buildComposeFrontmatter(base)).not.toContain("external_sources");
+    const cap = { ...SOURCES[0], content: "---\ntype: capture\n---\nweb text" } as SourceNote;
+    const page = buildComposeFrontmatter({ ...base, sources: [cap] }) + "Page body";
+    expect(page).toContain("external_sources: true\n");
+    expect(buildComposePrompt("x", [{ ...cap, content: page }])).toContain("<external_note>\nPage body");
+    // and a page built from that page keeps the mark
+    expect(buildComposeFrontmatter({ ...base, sources: [{ ...cap, content: page }] })).toContain("external_sources: true");
+  });
+
   it("lists sources as quoted wikilinks under a sources: block", () => {
     const fm = buildComposeFrontmatter(base);
     expect(fm).toContain("sources:");
