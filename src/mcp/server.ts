@@ -407,18 +407,19 @@ export async function runMcpServer(cfg: Config): Promise<void> {
         const projSlug = project ? kebab(project) : null;
 
         const t0 = Date.now();
-        const outcome = await searchWithOutcome(cfg, db, query, fetchK);
-        const latencyMs = Date.now() - t0;
-        const selected = outcome.hits
-          .filter((h) => {
+        const outcome = await searchWithOutcome(cfg, db, query, topK, {
+          pool: fetchK,
+          keep: (h) => {
             const meta = hitMeta(h);
             if (typeFilter !== "all" && meta.type !== typeFilter) return false;
             if (category && meta.category !== category) return false;
             if (projSlug && kebab(meta.project) !== projSlug) return false;
             if (verified_only && !isVerifiedContent(h.content)) return false;
             return true;
-          })
-          .slice(0, topK);
+          },
+        });
+        const latencyMs = Date.now() - t0;
+        const selected = outcome.hits;
         // Logged after results resolve (zero-hit queries included — a miss is
         // signal too), before synthesis: latency and hits describe retrieval,
         // never the answer. appendQueryLog reports failures on stderr only, so

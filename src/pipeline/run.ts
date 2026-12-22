@@ -60,6 +60,7 @@ import { distillOneSession } from "./distillSession.js";
 import type { ParsedSession } from "./types.js";
 import { kebab, VaultWriter } from "./writer.js";
 import { sweepEmbeddings } from "./embeddingSweep.js";
+import { linkGalaxies } from "../ingest/connections.js";
 import { backfillInsightEmbeddings } from "../connect/embed.js";
 import { resolveEmbeddingProvider } from "../search/provider.js";
 import { isSubscriptionProvider } from "./subscription.js";
@@ -1308,6 +1309,15 @@ async function runEmbeddingSweep(
     }
   } catch (err) {
     fileLog(`embedding sweep failed: ${(err as Error).message}`);
+  }
+  // Its own try: a failed sweep still leaves links to refresh, and the reverse.
+  try {
+    const { bridges, updated, failed } = linkGalaxies(db, writer);
+    if (updated > 0 || failed > 0) {
+      fileLog(`galaxies: ${bridges.length} bridge(s), ${updated} note(s) relinked, ${failed} failed`);
+    }
+  } catch (err) {
+    fileLog(`galaxies: linking failed: ${(err as Error).message}`);
   }
 }
 

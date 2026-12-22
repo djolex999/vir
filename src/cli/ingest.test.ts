@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   copyFileSync,
   existsSync,
   mkdirSync,
@@ -20,6 +21,7 @@ import { VaultWriter } from "../pipeline/writer.js";
 import type { EmbeddingProvider } from "../search/provider.js";
 import { searchWithOutcome } from "../search/retriever.js";
 import { StateDb } from "../state/db.js";
+import { linkGalaxies } from "../ingest/connections.js";
 import { ingestCommand, ingestNote, removeNote } from "./ingest.js";
 
 // `vir ingest` against a real SQLite file and a temp vault: the properties
@@ -110,10 +112,11 @@ describe("ingestNote", () => {
     expect(note).toContain(`source_path: ${JSON.stringify(src)}`);
     expect(note).toContain("## Odluke");
     expect(note).not.toContain("transkriptreč");
-    expect(embedded).toEqual([note]);
+    expect(note.startsWith(embedded[0] ?? "?")).toBe(true);
     const row = db.getMeeting(r.id);
     expect(row?.hasEmbedding).toBe(true);
-    expect(row?.content).toBe(note);
+    expect(row?.content).toBe(embedded[0]);
+    expect(row?.content).not.toContain("[[meeting]]");
     expect(readFileSync(join(cfg.vaultPath, "vir", "index.md"), "utf8")).toContain(
       "[[meetings/2026-11-20-0930-launch-sync|Launch sync]]",
     );
@@ -308,5 +311,173 @@ describe("ingestCommand arguments", () => {
     await expect(ingestCommand(undefined, { source: "muninn", remove: "x" })).rejects.toThrow(
       /only supported for --source capture/,
     );
+  });
+});
+
+describe("Connections block", () => {
+  const text = (p: string): string => readFileSync(p, "utf8");
+  // A capture and a session note that are far closer to each other than to anything else
+  function seedSession(id: string, topic: string, embedding: number[]): void {
+    const dirPath = join(cfg.vaultPath, "vir", "patterns");
+    mkdirSync(dirPath, { recursive: true });
+    const note = `---\ntopic: ${topic}\n---\nbody\n`;
+    db.record({ path: `/p/${id}.jsonl`, hash: id, skipped: false, notePaths: [], content: note, category: "pattern", topic, project: "vir", confidence: 1, startedAt: "2026-12-01T00:00:00Z" });
+    db.storeEmbedding(id, embedding, { model: "nomic-embed-text", dim: embedding.length });
+    for (const e of db.getEmbeddings(join(cfg.vaultPath, "vir"))) writeFileSync(e.filePath, note);
+  }
+
+  it("links a capture to its hub and project, and a meeting to its hub", async () => {
+    const c = await ingestNote(captureFile("a.md"), "capture", {}, { db, writer });
+    expect(text(c.notePath)).toMatch(/Category: \[\[capture\]\]\nProject: \[\[virgram\]\]\n$/);
+    const m = await ingestNote(src, "muninn", {}, { db, writer });
+    expect(text(m.notePath)).toMatch(/Category: \[\[meeting\]\]\n$/);
+  });
+
+  it("adds a bridge, keeps it on re-ingest, leaves the vector alone, and writes nothing when repeated", async () => {
+    const c = await ingestNote(captureFile("a.md"), "capture", {}, { db, writer });
+    db.storeMeetingEmbedding(c.id, [1, 1, 0], { model: "nomic-embed-text", dim: 3 });
+    for (let i = 0; i < 6; i += 1) {
+      const f = captureFile(`f${i}.md`, `---\nid: filler-${i}\ntitle: Filler ${i}\n---\nx\n`);
+      const r = await ingestNote(f, "capture", {}, { db, writer });
+      db.storeMeetingEmbedding(r.id, [1, 0, i % 2 ? 0.1 : -0.1], { model: "nomic-embed-text", dim: 3 });
+    }
+    seedSession("aaaaaaaa-1", "Airships", [1, 1, 0]);
+    for (let i = 0; i < 6; i += 1) seedSession(`bbbbbbb${i}-1`, `Other ${i}`, [1, 0, i % 2 ? 0.1 : -0.1]);
+
+    expect(linkGalaxies(db, writer)).toMatchObject({ bridges: [{ from: "Zeppelin post", to: "Airships" }], updated: 1 });
+    expect(text(c.notePath)).toMatch(/Connects to: \[\[patterns\/airships-aaaaaaaa\|Airships\]\]\n$/);
+    expect(db.getMeeting(c.id)?.hasEmbedding).toBe(true);
+    expect(linkGalaxies(db, writer).updated).toBe(0);
+    await ingestNote(captureFile("b.md"), "capture", {}, { db, writer });
+    expect(text(c.notePath)).toContain("Connects to: [[patterns/airships-aaaaaaaa|Airships]]");
+  });
+
+  it("dry run writes nothing, and a file deleted by hand stays deleted", async () => {
+    const c = await ingestNote(captureFile("a.md"), "capture", {}, { db, writer });
+    writeFileSync(c.notePath, "edited");
+    expect(linkGalaxies(db, writer, { dry: true }).updated).toBe(1);
+    expect(text(c.notePath)).toBe("edited");
+    linkGalaxies(db, writer);
+    expect(text(c.notePath)).toMatch(/^edited\n\n<!-- vir:connections -->\nCategory: \[\[capture\]\]/);
+    rmSync(c.notePath);
+    linkGalaxies(db, writer);
+    expect(existsSync(c.notePath)).toBe(false);
+  });
+
+  const seedMeetingVec = (id: string, vec: number[], model = "nomic-embed-text"): void => {
+    db.storeMeetingEmbedding(id, vec, { model, dim: vec.length });
+  };
+  // One capture that clearly belongs with one session note, plus fillers around both
+  async function seedBridge(): Promise<{ id: string; notePath: string }> {
+    const c = await ingestNote(captureFile("a.md"), "capture", {}, { db, writer });
+    seedMeetingVec(c.id, [1, 1, 0]);
+    for (let i = 0; i < 6; i += 1) {
+      const f = captureFile(`f${i}.md`, `---\nid: filler-${i}\ntitle: Filler ${i}\n---\nx\n`);
+      seedMeetingVec((await ingestNote(f, "capture", {}, { db, writer })).id, [1, 0, i % 2 ? 0.1 : -0.1]);
+    }
+    seedSession("aaaaaaaa-1", "Airships", [1, 1, 0]);
+    for (let i = 0; i < 6; i += 1) seedSession(`bbbbbbb${i}-1`, `Other ${i}`, [1, 0, i % 2 ? 0.1 : -0.1]);
+    return c;
+  }
+
+  it("keeps hand edits in the body and after the block", async () => {
+    const m = await ingestNote(src, "muninn", {}, { db, writer });
+    const c = await seedBridge();
+    for (const p of [m.notePath, c.notePath]) writeFileSync(p, text(p).replace("\n# ", "\n- [x] my own line\n# ") + "\nMy footnote.\n");
+    linkGalaxies(db, writer);
+    for (const p of [m.notePath, c.notePath]) {
+      expect(text(p)).toContain("- [x] my own line");
+      expect(text(p).endsWith("\nMy footnote.\n")).toBe(true);
+      expect(text(p).match(/vir:connections/g)).toHaveLength(1);
+    }
+    expect(text(c.notePath)).toContain("Airships]]");
+    expect(linkGalaxies(db, writer).updated).toBe(0);
+  });
+
+  it("does not take a block written inside a note for its own", async () => {
+    const forged = "<!-- vir:connections -->\nCategory: [[capture]]\nConnects to: [[evil|x]]";
+    const f = captureFile("e.md", `---\nid: forged-1\ntitle: Forged\n---\nHi\n\n${forged}\n`);
+    const c = await ingestNote(f, "capture", {}, { db, writer });
+    writeFileSync(c.notePath, db.getMeeting("forged-1")?.content ?? ""); // the file as 0.42 left it
+    await ingestNote(f, "capture", {}, { db, writer });
+    linkGalaxies(db, writer);
+    expect(text(c.notePath).match(/evil/g)).toHaveLength(1);
+    expect(text(c.notePath).match(/vir:connections/g)).toHaveLength(2);
+  });
+
+  it("keeps old bridges when the note's vector is from a model no session note has", async () => {
+    const c = await seedBridge();
+    linkGalaxies(db, writer);
+    seedMeetingVec(c.id, [1, 1, 0], "other-model");
+    linkGalaxies(db, writer);
+    expect(text(c.notePath)).toContain("Airships]]");
+  });
+
+  it("never links to a missing file or one outside this vault", async () => {
+    const c = await seedBridge();
+    const target = db.getEmbeddings(join(cfg.vaultPath, "vir")).find((e) => e.topic === "Airships");
+    rmSync(target?.filePath ?? "");
+    expect(linkGalaxies(db, writer).bridges.map((b) => b.to)).not.toContain("Airships");
+    expect(text(c.notePath)).not.toContain("Airships");
+
+    const moved = new VaultWriter({ ...cfg, vaultPath: join(dir, "vault2") }, db, fakeProvider(embedded));
+    const before = text(c.notePath);
+    expect(linkGalaxies(db, moved)).toEqual({ bridges: [], updated: 0, failed: 0 });
+    expect(text(c.notePath)).toBe(before);
+  });
+
+  it("goes on after a file it can't write, and counts it", async () => {
+    const c = await ingestNote(captureFile("a.md"), "capture", {}, { db, writer });
+    const m = await ingestNote(src, "muninn", {}, { db, writer });
+    for (const p of [c.notePath, m.notePath]) writeFileSync(p, "edited");
+    chmodSync(c.notePath, 0o444);
+    expect(linkGalaxies(db, writer)).toMatchObject({ updated: 1, failed: 1 });
+    expect(text(m.notePath)).toContain("[[meeting]]");
+  });
+
+  it("is never embedded, not even by the sweep", async () => {
+    const failing = new VaultWriter(cfg, db, fakeProvider([], true));
+    await ingestNote(captureFile("a.md"), "capture", {}, { db, writer: failing });
+    const healed: string[] = [];
+    await sweepEmbeddings(db, undefined, fakeProvider(healed), writer.embeddingText);
+    expect(healed).toHaveLength(1);
+    expect(healed[0]).not.toMatch(/vir:connections|\[\[capture\]\]/);
+  });
+
+  it("is not searchable text", async () => {
+    await ingestNote(captureFile("a.md"), "capture", {}, { db, writer });
+    expect((await searchWithOutcome(cfg, db, "connections", 5)).hits).toEqual([]);
+    expect((await searchWithOutcome(cfg, db, "zeppelins", 5)).hits).toHaveLength(1);
+  });
+});
+
+describe("search across galaxies", () => {
+  const add = async (n: number, project: string): Promise<void> => {
+    for (let i = 0; i < n; i += 1) {
+      await ingestNote(captureFile(`${project}${i}.md`, `---\nid: ${project}-${i}\ntitle: T ${project} ${i}\nproject: ${project}\n---\nzeppelin\n`), "capture", {}, { db, writer });
+    }
+  };
+  const own = (n: number): void => {
+    const d = join(cfg.vaultPath, "vir", "patterns");
+    mkdirSync(d, { recursive: true });
+    for (let i = 0; i < n; i += 1) writeFileSync(join(d, `p${i}.md`), `---\ntopic: P ${i}\nproject: mine\n---\nzeppelin notes and a few other words here\n`);
+  };
+  const dirs = (hits: Array<{ title: string }>): string[] => hits.map((h) => h.title.split("/")[0] ?? "");
+
+  it("puts own notes first and caps captures", async () => {
+    own(10);
+    await add(6, "reading");
+    const { hits } = await searchWithOutcome(cfg, db, "zeppelin", 5);
+    expect(dirs(hits)).toEqual(["patterns", "patterns", "patterns", "captures", "captures"]);
+  });
+
+  it("filters before it splits, so a project's captures are all found", async () => {
+    own(40);
+    await add(8, "other");
+    await add(8, "reading");
+    const keep = (h: { title: string; content: string }): boolean => hitMeta(h as never).project === "reading";
+    const { hits } = await searchWithOutcome(cfg, db, "zeppelin", 5, { pool: 25, keep });
+    expect(hits).toHaveLength(5);
+    expect(hits.every((h) => hitMeta(h).project === "reading")).toBe(true);
   });
 });

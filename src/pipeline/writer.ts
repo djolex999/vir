@@ -11,6 +11,7 @@ import {
 import { dirname, join, relative } from "node:path";
 import type { Config } from "../config.js";
 import { ruleText } from "../connect/text.js";
+import { bridgesIn, setConnections, stripConnections } from "../ingest/connections.js";
 import { cosineSimilarity } from "../search/embedder.js";
 import {
   embedNoteWithProvider,
@@ -437,12 +438,14 @@ export class VaultWriter {
       kind: string;
       project: string | null;
       date: string | null;
-      fallbackProject: string;
+      fallbackProject: "capture" | "meeting";
     },
   ): string {
     const fullPath = join(this.root, relPath);
     mkdirSync(dirname(fullPath), { recursive: true });
-    writeFileSync(fullPath, content);
+    const note = { content, source: entry.fallbackProject, project: entry.project };
+    const bridges = bridgesIn(readIfExists(fullPath) ?? "", content);
+    writeFileSync(fullPath, setConnections(content, note, bridges));
     if (entry.isNew) {
       this.appendIndex({
         date: (entry.date ?? new Date().toISOString()).slice(0, 10),
@@ -707,7 +710,8 @@ export class VaultWriter {
   // The text a note's vector is built from, read back from the note file, for
   // the self-heal sweep and `vir embed`. Session notes embed frontmatter +
   // header + body without the generated Related and Archived sections (see
-  // write()); articles, PDFs and topics embed the whole file.
+  // write()); ingested notes embed without their Connections block; articles,
+  // PDFs and topics embed the whole file.
   readonly embeddingText: EmbeddingTextSource = {
     session: (sessionId) => {
       const path = this.locateBySession(sessionId);
@@ -719,7 +723,10 @@ export class VaultWriter {
         ? null
         : stripRelatedSection(stripArchivedSection(content));
     },
-    file: (notePath) => readIfExists(notePath),
+    file: (notePath) => {
+      const content = readIfExists(notePath);
+      return content === null ? null : stripConnections(content);
+    },
     topic: (id) =>
       readIfExists(join(this.root, composeRelPath(id, this.topicsDir))),
   };
@@ -928,6 +935,10 @@ export class VaultWriter {
     const self = this.embeddingCache.find((r) => r.sessionId === sessionId);
     if (self === undefined) return null;
     return this.neighborLinks(self.embedding, sessionId, self.embeddingModel, k, this.embeddingCache);
+  }
+
+  get rootDir(): string {
+    return this.root;
   }
 
   private ensureIndex(): void {

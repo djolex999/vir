@@ -227,7 +227,11 @@ worse results, not better."_ Fair. Vir addresses it in layers:
   Markdown file with `id` and `title` in the frontmatter (optional: `date`,
   `kind`, `project`, `url`) is copied into `captures/`, keyed by `id`, with no
   LLM call. `--remove <id>` takes it out again. Found by `vir query` and
-  `vir_query` (`type: "capture"`), never mixed in with your session notes.
+  `vir_query` (`type: "capture"`).
+- **Each source is its own galaxy.** Captures and meeting notes link to their
+  own hub and their project, plus a few strong bridges to notes in other
+  sources (`vir bridges`, free). In search, your own notes come first and
+  each galaxy gets at most two places, or more when your notes leave room.
 - **Topic synthesis** via `vir compose "<topic>"`. Embedding-searches the
   vault for related notes and synthesizes them into a single topic page under
   `topics/`, with each source wikilinked so it backlinks in Obsidian's graph.
@@ -492,6 +496,7 @@ with your distro, init system, and Node version.
 | `vir compose "<topic>"`     | $$    | Synthesize a topic page from related notes |
 | `vir ingest --source muninn <file>` | free | Add a Muninn meeting note to `meetings/`, no LLM call (`--with-transcript`) |
 | `vir ingest --source capture <file>` | free | Add a saved link or note to `captures/`, no LLM call (`--remove <id>` undoes it) |
+| `vir bridges` | free | Link captures and meeting notes to unusually close notes in other sources (`--dry-run` to preview) |
 | `vir connect --dry-run`     | free  | Find lessons you keep re-learning; show candidates + cost |
 | `vir connect`               | $     | Propose those lessons as cited rules (≤10 LLM calls) |
 | `vir dream <project>`       | $     | Rebuild a project's reference page: quoted, labelled, size-capped (`--all`, `--dry-run`, `--force`) |
