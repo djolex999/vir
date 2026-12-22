@@ -431,7 +431,14 @@ export class VaultWriter {
   writeMeeting(
     relPath: string,
     content: string,
-    entry: { isNew: boolean; title: string; kind: string; project: string | null; date: string | null },
+    entry: {
+      isNew: boolean;
+      title: string;
+      kind: string;
+      project: string | null;
+      date: string | null;
+      fallbackProject: string;
+    },
   ): string {
     const fullPath = join(this.root, relPath);
     mkdirSync(dirname(fullPath), { recursive: true });
@@ -441,17 +448,24 @@ export class VaultWriter {
         date: (entry.date ?? new Date().toISOString()).slice(0, 10),
         topic: entry.title,
         category: entry.kind,
-        project: entry.project ?? "meeting",
+        project: entry.project ?? entry.fallbackProject,
         relPath,
       });
       this.appendLog({
         ts: new Date().toISOString().slice(0, 16).replace("T", " "),
         category: entry.kind,
         topic: entry.title,
-        project: entry.project ?? "meeting",
+        project: entry.project ?? entry.fallbackProject,
       });
     }
     return fullPath;
+  }
+
+  // Undo writeMeeting: the note file and its index line. log.md is a history and
+  // keeps its entry. A file already deleted by hand is fine.
+  removeIngested(relPath: string): void {
+    rmSync(join(this.root, relPath), { force: true });
+    dropIndexRow(this.root, relPath);
   }
 
   // Embed an ingested note now, after its row is recorded (so the store always
@@ -594,6 +608,17 @@ export class VaultWriter {
         category: "topic",
         project: "topics",
         link: `[[${rel}|${t.title}]]`,
+      });
+    }
+    // Notes handed over by `vir ingest`, labelled as writeMeeting labels them.
+    for (const m of this.db.listMeetings()) {
+      const rel = relative(this.root, m.notePath).replace(/\.md$/, "");
+      entries.push({
+        date: (m.date ?? m.ingestedAt).slice(0, 10),
+        topic: m.title,
+        category: m.kind ?? "meeting",
+        project: m.project ?? (m.source === "capture" ? "capture" : "meeting"),
+        link: `[[${rel}|${m.title}]]`,
       });
     }
     entries.sort((x, y) => y.date.localeCompare(x.date));

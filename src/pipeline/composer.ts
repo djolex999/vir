@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { EXTERNAL_RULE, fenceExternal, isExternal } from "../search/external.js";
 import { basename, join, relative } from "node:path";
 import type { Config } from "../config.js";
 import type { StateDb } from "../state/db.js";
@@ -79,8 +80,12 @@ export function composeRelPath(slug: string, dir: string = TOPICS_SUBDIR): strin
 // always resolve. It emits two parseable markers (TITLE/CONFIDENCE) then the body.
 export function buildComposePrompt(topic: string, sources: SourceNote[]): string {
   const blocks = sources
-    .map((s, i) => `### Source ${i + 1}: ${s.title}\n${stripFrontmatter(s.content).trim()}`)
+    .map((s, i) => {
+      const body = stripFrontmatter(s.content).trim();
+      return `### Source ${i + 1}: ${s.title}\n${isExternal(s.content) ? fenceExternal(body) : body}`;
+    })
     .join("\n\n---\n\n");
+  const externalRule = sources.some((s) => isExternal(s.content)) ? `\n${EXTERNAL_RULE}` : "";
 
   return `You are synthesizing a topic page for a personal knowledge base from the distilled notes below. Weave the notes into one coherent reference on the topic — group related ideas, reconcile overlaps, and surface the durable lessons. Use only what the notes contain; do not invent facts.
 
@@ -95,7 +100,7 @@ CONFIDENCE: <0..1, how well the notes actually cover this topic>
 Rules:
 - Do NOT write a top-level "# " title — the TITLE line above is the page title.
 - Do NOT write a Sources section — sources are appended automatically.
-- Be specific and cite concrete techniques/decisions; omit filler.
+- Be specific and cite concrete techniques/decisions; omit filler.${externalRule}
 
 Notes:
 ${blocks}`;
@@ -151,6 +156,7 @@ export function buildComposeFrontmatter(args: {
   updated: string;
 }): string {
   const lines = ["---", "type: topic"];
+  if (args.sources.some((s) => isExternal(s.content))) lines.push("external_sources: true");
   lines.push(`title: "${escapeYaml(args.title)}"`);
   lines.push(`topic_query: "${escapeYaml(args.topicQuery)}"`);
   lines.push("sources:");

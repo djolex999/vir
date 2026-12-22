@@ -223,6 +223,11 @@ worse results, not better."_ Fair. Vir addresses it in layers:
   summarized. The transcript stays out unless `--with-transcript`. The note is
   embedded with your local provider (free with Ollama) and found by
   `vir query` and `vir_query` (`type: "meeting"`).
+- **Captures from other apps** via `vir ingest --source capture <file>`. A
+  Markdown file with `id` and `title` in the frontmatter (optional: `date`,
+  `kind`, `project`, `url`) is copied into `captures/`, keyed by `id`, with no
+  LLM call. `--remove <id>` takes it out again. Found by `vir query` and
+  `vir_query` (`type: "capture"`), never mixed in with your session notes.
 - **Topic synthesis** via `vir compose "<topic>"`. Embedding-searches the
   vault for related notes and synthesizes them into a single topic page under
   `topics/`, with each source wikilinked so it backlinks in Obsidian's graph.
@@ -486,6 +491,7 @@ with your distro, init system, and Node version.
 | `vir queries`               | free  | Retrieval report: method split, degraded rate, dead-weight notes |
 | `vir compose "<topic>"`     | $$    | Synthesize a topic page from related notes |
 | `vir ingest --source muninn <file>` | free | Add a Muninn meeting note to `meetings/`, no LLM call (`--with-transcript`) |
+| `vir ingest --source capture <file>` | free | Add a saved link or note to `captures/`, no LLM call (`--remove <id>` undoes it) |
 | `vir connect --dry-run`     | free  | Find lessons you keep re-learning; show candidates + cost |
 | `vir connect`               | $     | Propose those lessons as cited rules (≤10 LLM calls) |
 | `vir dream <project>`       | $     | Rebuild a project's reference page: quoted, labelled, size-capped (`--all`, `--dry-run`, `--force`) |
@@ -744,6 +750,7 @@ vault/vir/
   articles/      # web articles distilled from your clips folder
   pdfs/          # distilled PDFs and papers
   meetings/      # notes handed over by vir ingest (Muninn)
+  captures/      # saved links and notes from other apps (vir ingest)
   topics/        # synthesized topic pages (vir compose)
   projects/      # cross-session project summaries
   summaries/     # weekly/monthly period summaries (derived, never indexed)

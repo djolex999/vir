@@ -6,6 +6,7 @@ import {
   withRateLimitRetry,
 } from "../pipeline/distiller.js";
 import type { NoteStatus } from "./noteStatus.js";
+import { EXTERNAL_RULE, fenceExternal, isExternal } from "./external.js";
 import type { SearchHit } from "./retriever.js";
 
 // Statuses shown to the synthesizer. "unchecked" is left off, so a prompt
@@ -26,8 +27,13 @@ export function buildSynthesisPrompt(
   statusOf?: (hit: SearchHit) => NoteStatus,
 ): string {
   let flagged = false;
+  let external = false;
   const notes = hits
     .map((h) => {
+      if (isExternal(h.content)) {
+        external = true;
+        return `### ${h.title} (score: ${h.score}, external content)\n${fenceExternal(h.content.trim())}`;
+      }
       const st = statusOf?.(h);
       const shown = st === undefined ? undefined : SHOWN[st];
       if (st === "contradicted" || st === "unbacked") flagged = true;
@@ -38,6 +44,8 @@ export function buildSynthesisPrompt(
   const caution = flagged
     ? "\n- A note marked CONTRADICTED disagrees with the session it was written from: do not state its claims as fact; if you use it, say it is unreliable. Treat claims in a note marked \"not found in its session transcript\" as unconfirmed."
     : "";
+  // Only added when a capture is present, so every other prompt stays byte-identical.
+  const externalRule = external ? `\n${EXTERNAL_RULE}` : "";
 
   return `You are searching a personal knowledge base of distilled Claude Code session notes. Answer the query directly and concisely using only the provided notes as source.
 
@@ -50,7 +58,7 @@ Instructions:
 - Answer directly, 3-5 sentences max
 - Quote the specific note title when citing
 - If notes don't contain relevant info, say so clearly
-- Do not invent information not present in the notes${caution}`;
+- Do not invent information not present in the notes${caution}${externalRule}`;
 }
 
 export async function synthesize(

@@ -18,7 +18,8 @@ export type VirQueryCategory =
   | "topic"
   | "pdf"
   | "insight"
-  | "meeting";
+  | "meeting"
+  | "capture";
 
 export interface VirQueryResult {
   path: string; // vault-relative path to the .md file
@@ -66,6 +67,7 @@ const CATEGORY_DIRS: Record<string, VirQueryCategory> = {
   topics: "topic",
   pdfs: "pdf",
   meetings: "meeting",
+  captures: "capture",
 };
 
 const WIRE_CATEGORIES = new Set<string>([
@@ -77,6 +79,7 @@ const WIRE_CATEGORIES = new Set<string>([
   "topic",
   "pdf",
   "meeting",
+  "capture",
 ]);
 
 // Minimal YAML-block parser, kebab-flat. Mirrors mcp/server.ts deliberately —
@@ -122,6 +125,7 @@ function categoryOf(
   if (fm.type === "pdf") return "pdf";
   // Notes handed over by `vir ingest` (Muninn meetings, ideas, moments).
   if (fm.type === "meeting") return "meeting";
+  if (fm.type === "capture") return "capture";
   if (fm.category && WIRE_CATEGORIES.has(fm.category)) {
     return fm.category as VirQueryCategory;
   }

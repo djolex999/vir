@@ -889,12 +889,13 @@ program
   .action(runAction(driftCommand));
 
 program
-  .command("ingest <file>")
+  .command("ingest [file]")
   .description(
     "Add an already-summarized note from another app to the vault (no LLM call)",
   )
-  .requiredOption("--source <name>", "Where the note comes from: muninn")
+  .requiredOption("--source <name>", "Where the note comes from: muninn | capture")
   .option("--with-transcript", "Keep the transcript in the vault copy")
+  .option("--remove <id>", "Remove an ingested capture instead of adding a file")
   .action(runAction(ingestCommand));
 
 program

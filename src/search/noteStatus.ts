@@ -1,4 +1,5 @@
 import type { GroundRow } from "../state/db.js";
+import { isExternal } from "./external.js";
 import { isVerified } from "./retriever.js";
 
 // How far a retrieved note can be trusted, for the agent reading it. Agents
@@ -31,6 +32,8 @@ export function noteStatusLookup(grounds: GroundRow[]): (hit: { title: string; c
   }
   return (hit) => {
     if (isVerified(hit.content)) return "verified";
+    // Never checked against a session; a look-alike file name must not lend it a verdict.
+    if (isExternal(hit.content)) return "unchecked";
     const base = hit.title.slice(hit.title.lastIndexOf("/") + 1);
     const suffix = base.match(SESSION_SUFFIX)?.[1];
     if (suffix === undefined || ambiguous.has(suffix)) return "unchecked";

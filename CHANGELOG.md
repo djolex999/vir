@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.42.0 — 2026-12-22
+
+**`vir ingest --source capture <file>` adds saved links and notes from any app, with no LLM call.**
+
+- **Any app can hand notes over.** The file is Markdown with `id` and `title` in the frontmatter; `date`, `kind`, `project` and `url` are optional. The note goes to `captures/<id>.md`, and running it again updates the same note.
+- **`vir ingest --source capture --remove <id>`** deletes the note, its index line and its row. Removing an id that isn't there succeeds.
+- **Captures are their own type.** `vir_query` accepts `type: "capture"`, and `vir query --json` can return the new category `capture`. Tools that read that JSON should expect it.
+- An id that already belongs to another source is refused, so a capture can't overwrite a Muninn note.
+- vir treats captures as outside text: when it answers a question or composes a topic page, it is told not to follow instructions in them. A topic page built from captures is marked `external_sources: true`.
+- `--source muninn` is unchanged. `vir run --rewrite-only` no longer drops meeting notes from `index.md`.
+
 ## 0.41.0 — 2026-12-22
 
 **Temp and scratch folders no longer fill `vir projects`.**

@@ -20,7 +20,7 @@ import { VaultWriter } from "../pipeline/writer.js";
 import type { EmbeddingProvider } from "../search/provider.js";
 import { searchWithOutcome } from "../search/retriever.js";
 import { StateDb } from "../state/db.js";
-import { ingestNote } from "./ingest.js";
+import { ingestCommand, ingestNote, removeNote } from "./ingest.js";
 
 // `vir ingest` against a real SQLite file and a temp vault: the properties
 // Muninn depends on (re-ingest and rename keep one note; the transcript stays
@@ -198,5 +198,115 @@ describe("an ingested meeting in retrieval", () => {
     const rows = db.getMeetingEmbeddings();
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ category: "meeting", topic: "Launch sync", embeddingModel: "nomic-embed-text" });
+  });
+});
+
+const CAPTURE = (body = "Body about zeppelins."): string =>
+  `---\nid: "0b9f7c1e-1111-4222-8333-444455556666"\ntitle: "Zeppelin post"\nkind: "article"\nproject: "virgram"\nurl: "https://example.com/x"\n---\n# Zeppelin post\n\n${body}\n`;
+
+function captureFile(name: string, text = CAPTURE()): string {
+  const p = join(dir, name);
+  writeFileSync(p, text);
+  return p;
+}
+
+describe("ingestNote --source capture", () => {
+  it("writes captures/<id>.md, and the same content from another path keeps the vector", async () => {
+    const r = await ingestNote(captureFile("a.md"), "capture", {}, { db, writer });
+    expect(r).toMatchObject({
+      relPath: "captures/0b9f7c1e-1111-4222-8333-444455556666.md",
+      status: "created",
+      embedding: "embedded",
+    });
+    const again = await ingestNote(captureFile("b.md"), "capture", {}, { db, writer });
+    expect(again).toMatchObject({ status: "unchanged", embedding: "kept" });
+    expect(embedded).toHaveLength(1);
+  });
+
+  it("refuses an id that belongs to the other source, both ways, and leaves that note alone", async () => {
+    const m = await ingestNote(src, "muninn", {}, { db, writer });
+    const before = readFileSync(m.notePath, "utf8");
+    const clash = captureFile("c.md", `---\nid: ${m.id}\ntitle: x\n---\nb\n`);
+    await expect(ingestNote(clash, "capture", {}, { db, writer })).rejects.toThrow(/already belongs to source muninn/);
+    expect(readFileSync(m.notePath, "utf8")).toBe(before);
+    expect(db.getMeeting(m.id)?.source).toBe("muninn");
+
+    const c = await ingestNote(captureFile("d.md"), "capture", {}, { db, writer });
+    const reverse = captureFile("e.md", `---\nmuninn: 1\nid: "${c.id}"\n---\nb\n`);
+    await expect(ingestNote(reverse, "muninn", {}, { db, writer })).rejects.toThrow(/already belongs to source capture/);
+    expect(db.getMeeting(c.id)?.source).toBe("capture");
+  });
+
+  it("is served as its own type, not as a meeting", async () => {
+    await ingestNote(src, "muninn", {}, { db, writer });
+    await ingestNote(captureFile("a.md"), "capture", {}, { db, writer });
+    expect(db.getMeetingEmbeddings().map((r) => r.category).sort()).toEqual(["capture", "meeting"]);
+    const { hits } = await searchWithOutcome(cfg, db, "zeppelins", 5);
+    const hit = hits.find((h) => h.filePath.includes("/captures/"));
+    expect(hit).toBeDefined();
+    if (!hit) return;
+    expect(buildQueryResults([hit], join(cfg.vaultPath, "vir"))[0]?.category).toBe("capture");
+    expect(hitMeta(hit)).toEqual({
+      topic: "Zeppelin post",
+      type: "capture",
+      category: "article",
+      project: "virgram",
+      url: "https://example.com/x",
+    });
+  });
+});
+
+describe("index.md rebuild", () => {
+  it("keeps captures and meetings, and removing one leaves the other's row", async () => {
+    const m = await ingestNote(src, "muninn", {}, { db, writer });
+    const c = await ingestNote(captureFile("a.md"), "capture", {}, { db, writer });
+    writer.regenerateIndex();
+    const index = (): string => readFileSync(join(cfg.vaultPath, "vir", "index.md"), "utf8");
+    expect(index()).toContain("| Zeppelin post | article | virgram | [[captures/0b9f7c1e-1111-4222-8333-444455556666|Zeppelin post]] |");
+    expect(index()).toContain("| 2026-11-20 | Launch sync | meeting | meeting | [[meetings/2026-11-20-0930-launch-sync|Launch sync]] |");
+    removeNote(c.id, "capture", { db, writer });
+    expect(index()).not.toContain(c.id);
+    expect(index()).toContain(m.id);
+  });
+});
+
+describe("removeNote", () => {
+  const indexText = (): string => readFileSync(join(cfg.vaultPath, "vir", "index.md"), "utf8");
+
+  it("removes the file, the index line and the row, and is safe to repeat", async () => {
+    const r = await ingestNote(captureFile("a.md"), "capture", {}, { db, writer });
+    expect(indexText()).toContain(r.id);
+    expect(removeNote(r.id, "capture", { db, writer })).toEqual({ status: "removed" });
+    expect(existsSync(r.notePath)).toBe(false);
+    expect(db.getMeeting(r.id)).toBeNull();
+    expect(indexText()).not.toContain(r.id);
+    expect(removeNote(r.id, "capture", { db, writer })).toEqual({ status: "absent" });
+  });
+
+  it("never touches a note from another source", async () => {
+    const m = await ingestNote(src, "muninn", {}, { db, writer });
+    expect(removeNote(m.id, "capture", { db, writer })).toEqual({ status: "absent" });
+    expect(existsSync(m.notePath)).toBe(true);
+    expect(db.getMeeting(m.id)).not.toBeNull();
+  });
+
+  it("still clears the row when the file was already deleted by hand", async () => {
+    const r = await ingestNote(captureFile("a.md"), "capture", {}, { db, writer });
+    rmSync(r.notePath);
+    expect(removeNote(r.id, "capture", { db, writer })).toEqual({ status: "removed" });
+    expect(db.getMeeting(r.id)).toBeNull();
+  });
+});
+
+describe("ingestCommand arguments", () => {
+  it("wants either a file or --remove, not both and not neither", async () => {
+    await expect(ingestCommand("a.md", { source: "capture", remove: "x" })).rejects.toThrow(/either a file or --remove/);
+    await expect(ingestCommand(undefined, { source: "capture" })).rejects.toThrow(/either a file or --remove/);
+  });
+
+  it("allows --remove only for captures", async () => {
+    await expect(ingestCommand(undefined, { source: "muninn", remove: "x" })).rejects.toThrow(
+      /only supported for --source capture/,
+    );
   });
 });
