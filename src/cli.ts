@@ -54,6 +54,7 @@ import { parseDuration, readCostLog } from "./cost/log.js";
 import { buildReport } from "./cost/report.js";
 import * as ui from "./ui/display.js";
 import { VaultWriter } from "./pipeline/writer.js";
+import { bridgesCommand } from "./cli/bridges.js";
 import { withPipelineLock } from "./cli/guards.js";
 import { cmdConnect } from "./cli/connect.js";
 import { cmdJournal } from "./cli/journal.js";
@@ -897,6 +898,12 @@ program
   .option("--with-transcript", "Keep the transcript in the vault copy")
   .option("--remove <id>", "Remove an ingested capture instead of adding a file")
   .action(runAction(ingestCommand));
+
+program
+  .command("bridges")
+  .description("Link captures and meeting notes to the closest notes in your other sources (free, local)")
+  .option("--dry-run", "Show the bridges without changing any note")
+  .action(runAction(bridgesCommand));
 
 program
   .command("compose <topic>")

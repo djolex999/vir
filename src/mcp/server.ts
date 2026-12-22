@@ -407,7 +407,9 @@ export async function runMcpServer(cfg: Config): Promise<void> {
         const projSlug = project ? kebab(project) : null;
 
         const t0 = Date.now();
-        const outcome = await searchWithOutcome(cfg, db, query, fetchK);
+        const outcome = await searchWithOutcome(cfg, db, query, fetchK, {
+          split: typeFilter !== "capture" && typeFilter !== "meeting",
+        });
         const latencyMs = Date.now() - t0;
         const selected = outcome.hits
           .filter((h) => {

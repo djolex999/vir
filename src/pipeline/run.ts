@@ -60,6 +60,7 @@ import { distillOneSession } from "./distillSession.js";
 import type { ParsedSession } from "./types.js";
 import { kebab, VaultWriter } from "./writer.js";
 import { sweepEmbeddings } from "./embeddingSweep.js";
+import { linkGalaxies } from "../ingest/connections.js";
 import { backfillInsightEmbeddings } from "../connect/embed.js";
 import { resolveEmbeddingProvider } from "../search/provider.js";
 import { isSubscriptionProvider } from "./subscription.js";
@@ -1282,6 +1283,8 @@ async function runEmbeddingSweep(
       const rules = await backfillInsightEmbeddings(db, provider);
       if (rules > 0) fileLog(`embedding sweep: backfilled ${rules} accepted rule(s)`);
     }
+    const linked = linkGalaxies(db, writer);
+    if (linked.updated > 0) fileLog(`galaxies: ${linked.bridges.length} bridge(s), ${linked.updated} note(s) relinked`);
     if (sweep.ran) {
       if (sweep.embedded > 0 || sweep.errors > 0) {
         fileLog(

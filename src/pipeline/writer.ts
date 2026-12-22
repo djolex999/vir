@@ -11,6 +11,7 @@ import {
 import { dirname, join, relative } from "node:path";
 import type { Config } from "../config.js";
 import { ruleText } from "../connect/text.js";
+import { currentBridges, withConnections } from "../ingest/connections.js";
 import { cosineSimilarity } from "../search/embedder.js";
 import {
   embedNoteWithProvider,
@@ -437,12 +438,13 @@ export class VaultWriter {
       kind: string;
       project: string | null;
       date: string | null;
-      fallbackProject: string;
+      fallbackProject: "capture" | "meeting";
     },
   ): string {
     const fullPath = join(this.root, relPath);
     mkdirSync(dirname(fullPath), { recursive: true });
-    writeFileSync(fullPath, content);
+    const note = { source: entry.fallbackProject, project: entry.project };
+    writeFileSync(fullPath, withConnections(content, note, currentBridges(fullPath)));
     if (entry.isNew) {
       this.appendIndex({
         date: (entry.date ?? new Date().toISOString()).slice(0, 10),
@@ -928,6 +930,10 @@ export class VaultWriter {
     const self = this.embeddingCache.find((r) => r.sessionId === sessionId);
     if (self === undefined) return null;
     return this.neighborLinks(self.embedding, sessionId, self.embeddingModel, k, this.embeddingCache);
+  }
+
+  get rootDir(): string {
+    return this.root;
   }
 
   private ensureIndex(): void {

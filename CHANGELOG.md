@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.43.0 — 2026-12-22
+
+**Captures and meeting notes are their own galaxies: linked to your notes, but no longer mixed into them.**
+
+- **Search puts your own notes first.** Captures and meeting notes get at most 2 places each and 40% of the results together, and only when they beat the note they would replace. Before, short captures could take every place. Your own notes rank exactly as they would without them. Ask for `type: "capture"` or `type: "meeting"` to search only those.
+  - Results are no longer strictly sorted by score: your notes come first, then the others.
+- **Every capture and meeting note ends with links** to its hub (`[[capture]]`, `[[meeting]]`), its project and its bridges, so each source forms its own cluster in the Obsidian graph.
+- **`vir bridges`** links the few captures and meeting notes that are unusually close to a note in another source. It is free and local, runs at the end of `vir run` too, and `--dry-run` lists the bridges without changing anything.
+- Existing captures and meeting notes get the links on the next `vir run` or `vir bridges`. Nothing is re-embedded.
+
 ## 0.42.0 — 2026-12-22
 
 **`vir ingest --source capture <file>` adds saved links and notes from any app, with no LLM call.**
