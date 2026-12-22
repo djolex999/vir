@@ -11,15 +11,15 @@ let root: string;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "vir-src-registry-"));
   for (const [dir, file] of [
-    ["-tmp-alpha", "a1.jsonl"],
-    ["-tmp-alpha", "a2.jsonl"],
-    ["-tmp-beta", "b1.jsonl"],
+    ["-code-alpha", "a1.jsonl"],
+    ["-code-alpha", "a2.jsonl"],
+    ["-code-beta", "b1.jsonl"],
   ] as const) {
     mkdirSync(join(root, dir), { recursive: true });
     writeFileSync(join(root, dir, file), `{"type":"user","message":{"role":"user","content":"${file}"}}`);
   }
-  mkdirSync(join(root, "-tmp-alpha", "a1", "subagents"), { recursive: true });
-  writeFileSync(join(root, "-tmp-alpha", "a1", "subagents", "agent-x.jsonl"), "{}");
+  mkdirSync(join(root, "-code-alpha", "a1", "subagents"), { recursive: true });
+  writeFileSync(join(root, "-code-alpha", "a1", "subagents", "agent-x.jsonl"), "{}");
 });
 
 afterEach(() => {
@@ -60,6 +60,6 @@ describe("source registry", () => {
 
   it("resolves an owned path to its source", () => {
     const srcs = buildSources({ claudeProjectsDir: root });
-    expect(resolveSource(srcs, join(root, "-tmp-beta", "b1.jsonl")).id).toBe("claude-code");
+    expect(resolveSource(srcs, join(root, "-code-beta", "b1.jsonl")).id).toBe("claude-code");
   });
 });

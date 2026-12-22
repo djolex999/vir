@@ -3,6 +3,9 @@ import {
   categorizeTranscriptHead,
   classifyTranscript,
   decideProject,
+  isTempFolder,
+  projectDecision,
+  TEMP_PROJECT,
   decodeProjectName,
   estimateSessionCost,
   groupByProject,
@@ -462,5 +465,39 @@ describe("readTranscriptHead + sniffAgentEntrypoint — queue-operation preamble
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("isTempFolder: encoded cwd under a temp or scratch location", () => {
+  it.each([
+    "-private-tmp",
+    "-tmp-demo",
+    "-private-tmp-claude-501--Users-me-code-app-scratchpad-e2e",
+    "-private-var-folders-wt-abc0000gn-T-tmp-094TYkC07f",
+    "-var-folders-wt-abc0000gn-T-x",
+    "-var-tmp-build",
+    "-Users-me-Library-Application-Support-Claude-scratch-workspaces-1a-2b-scratch-2026-10-20-a74554",
+  ])("%s is temporary", (dir) => expect(isTempFolder(dir)).toBe(true));
+
+  it.each([
+    "-Users-me-projects-tmp",
+    "-Users-me-projects-tmp-tools",
+    "-Users-me-projects-scratch-workspaces",
+    "-Users-me-private-tmp-notes",
+    "-tmpfiles-app",
+    "-Users-me-projects-vir",
+    "tmp",
+  ])("%s is a real project", (dir) => expect(isTempFolder(dir)).toBe(false));
+});
+
+describe("temp-folders is excluded until the user says otherwise", () => {
+  it("defaults to exclude, and only for that name", () => {
+    expect(projectDecision(TEMP_PROJECT, {})).toBe("exclude");
+    expect(projectDecision("brand-new", {})).toBeUndefined();
+    expect(decideProject(TEMP_PROJECT, {})).toBe("exclude");
+  });
+
+  it("an explicit include wins", () => {
+    expect(decideProject(TEMP_PROJECT, { [TEMP_PROJECT]: "include" })).toBe("include");
   });
 });

@@ -87,3 +87,19 @@ describe("Codex source", () => {
     ]);
   });
 });
+
+describe("Codex source: temp folders", () => {
+  it("share one project, unless the user already decided on the name", () => {
+    const path = rollout("t.jsonl", { cwd: "/private/tmp/demo" });
+    expect(createCodexSource(root, { home: "/h" }).projectName(path)).toBe("temp-folders");
+    expect(createCodexSource(root, { home: "/h", projects: { demo: "include" } }).projectName(path)).toBe("demo");
+  });
+
+  it("buildSources hands the saved decisions to both sources", () => {
+    const claude = join(dir, "claude");
+    const cfg = { claudeProjectsDir: claude, codexSessionsDir: root, projects: { "-tmp-gone-xyz": "include", demo: "include" } } as const;
+    const [cc, cx] = buildSources(cfg);
+    expect(cc?.projectName(join(claude, "-tmp-gone-xyz", "s.jsonl"))).toBe("-tmp-gone-xyz");
+    expect(cx?.projectName(rollout("u.jsonl", { cwd: "/tmp/demo" }))).toBe("demo");
+  });
+});

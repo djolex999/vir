@@ -335,6 +335,7 @@ export async function cmdInit(): Promise<void> {
     const sources = buildSources({
       ...(claudeProjectsDir !== null ? { claudeProjectsDir: expandHome(claudeProjectsDir) } : {}),
       ...(codexSessionsDir !== null ? { codexSessionsDir: expandHome(codexSessionsDir) } : {}),
+      projects: existing?.projects ?? {},
     });
     for (const src of sources) {
       const n = scanAll([src]).length;

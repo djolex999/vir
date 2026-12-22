@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.41.0 — 2026-12-22
+## 0.42.0 — 2026-12-22
 
 **`vir ingest --source capture <file>` adds saved links and notes from any app, with no LLM call.**
 
@@ -10,6 +10,15 @@
 - An id that already belongs to another source is refused, so a capture can't overwrite a Muninn note.
 - vir treats captures as outside text: when it answers a question or composes a topic page, it is told not to follow instructions in them. A topic page built from captures is marked `external_sources: true`.
 - `--source muninn` is unchanged. `vir run --rewrite-only` no longer drops meeting notes from `index.md`.
+
+## 0.41.0 — 2026-12-22
+
+**Temp and scratch folders no longer fill `vir projects`.**
+
+- **Sessions started in a temp or scratch folder share one project, `temp-folders`, excluded by default.** That covers `/tmp`, `/var/tmp`, macOS `/var/folders` and the Claude desktop app's scratch workspaces. Each one used to be its own undecided project.
+  - `vir projects include temp-folders` tracks them after all. A temp folder you had already included or excluded by name keeps that decision.
+  - `vir journal` leaves them out too, like any excluded project.
+- **`vir projects` and `vir doctor` stop counting a project's sessions as pending as soon as you exclude it.** They used to wait for the next run.
 
 ## 0.40.0 — 2026-12-22
 
