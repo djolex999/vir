@@ -1,9 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   cronHourInterval,
   generateCronLine,
+  install,
   parseCronCadence,
   removeVirLines,
+  status,
+  uninstall,
   VIR_CRON_MARKER,
 } from "./cron.js";
 
@@ -85,5 +91,58 @@ describe("removeVirLines", () => {
 
   it("returns an empty string when only vir lines existed", () => {
     expect(removeVirLines("0 */3 * * * vir run # vir-cli")).toBe("");
+  });
+});
+
+// Runs the real install/uninstall against a fake `crontab` on PATH: `-l`
+// prints or fails as scripted, `-` saves stdin to `written`.
+describe("install and uninstall never lose the user's other jobs", () => {
+  let bin: string;
+  let written: string;
+  const realPath = process.env.PATH;
+  const opts = { nodePath: "/usr/bin/node", cliPath: "/opt/vir/cli.js", cadenceHours: 4 };
+
+  function fakeCrontab(list: string): void {
+    const file = join(bin, "crontab");
+    writeFileSync(file, `#!/bin/sh\nif [ "$1" = "-l" ]; then\n${list}\nfi\ncat > '${written}'\n`);
+    chmodSync(file, 0o755);
+  }
+
+  beforeEach(() => {
+    bin = mkdtempSync(join(tmpdir(), "vir-cron-"));
+    written = join(bin, "written");
+    process.env.PATH = `${bin}:${realPath}`;
+  });
+  afterEach(() => {
+    process.env.PATH = realPath;
+    rmSync(bin, { recursive: true, force: true });
+  });
+
+  it("refuses to write when the crontab could not be read", () => {
+    fakeCrontab('echo "crontab: Permission denied" >&2; exit 1');
+    expect(() => install(opts)).toThrow(/Permission denied/);
+    expect(() => uninstall()).toThrow(/Permission denied/);
+    expect(existsSync(written)).toBe(false);
+  });
+
+  it.each([
+    "no crontab for alice",
+    "crontab: no crontab for alice",
+    "crontab: can't open 'alice': No such file or directory",
+  ])("treats %j as an empty crontab", (message) => {
+    fakeCrontab(`echo "${message}" >&2; exit 1`);
+    install(opts);
+    expect(readFileSync(written, "utf8")).toMatch(/^0 \*\/4 .*# vir-cli\n$/);
+  });
+
+  it("keeps the user's other entries", () => {
+    fakeCrontab('echo "5 4 * * * backup"; exit 0');
+    install(opts);
+    expect(readFileSync(written, "utf8")).toContain("5 4 * * * backup\n0 */4");
+  });
+
+  it("status still answers when the crontab could not be read", () => {
+    fakeCrontab('echo "crontab: Permission denied" >&2; exit 1');
+    expect(status().installed).toBe(false);
   });
 });

@@ -109,6 +109,7 @@ export async function pruneCommand(opts: PruneCliOptions): Promise<void> {
           value: res.missing,
           color: res.missing > 0 ? ui.warn : ui.dim,
         },
+        "still rejected": { value: res.stillRejected, color: ui.dim },
       });
       return;
     }

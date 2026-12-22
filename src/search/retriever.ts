@@ -350,8 +350,9 @@ function searchByTfIdf(
 ): { hits: SearchHit[]; candidates: number } {
   const docs = loadIndex(cfg);
   // Score everything, slice here: the full match count is the `candidates`
-  // telemetry for the query log. Same sort, same slice — ranking unchanged.
-  const scored = searchTfIdf(docs, query, docs.length);
+  // telemetry for the query log.
+  const scored = scoreTfIdf(docs, query);
+  const best = Math.max(0, ...scored.map((d) => d.score));
   const root = vaultRoot(cfg);
   const toHit = (d: ScoredDoc): SearchHit => ({
     filePath: join(root, d.relPath),
@@ -361,8 +362,9 @@ function searchByTfIdf(
     method: "tfidf" as const,
   });
   const keep = opts.keep ?? (() => true);
-  const home = scored.filter((d) => galaxyOf(d.title) === null).slice(0, opts.pool ?? topK);
-  const guests = scored.filter((d) => galaxyOf(d.title) !== null);
+  const depth = opts.pool ?? topK;
+  const home = rankTfIdf(scored.filter((d) => galaxyOf(d.title) === null), depth, best).slice(0, depth);
+  const guests = rankTfIdf(scored.filter((d) => galaxyOf(d.title) !== null), depth, best);
   const hits = splitGalaxies(home.map(toHit).filter(keep), guests.map(toHit).filter(keep), topK);
   return { hits, candidates: scored.length };
 }
@@ -416,11 +418,26 @@ export function loadIndex(cfg: Config): IndexedDoc[] {
   return docs;
 }
 
+type RawScoredDoc = ScoredDoc & { verified: boolean };
+
 export function searchTfIdf(
   docs: IndexedDoc[],
   query: string,
   topK = 8,
 ): ScoredDoc[] {
+  const scored = scoreTfIdf(docs, query);
+  return rankTfIdf(scored, topK, Math.max(0, ...scored.map((d) => d.score))).slice(0, topK);
+}
+
+// Verified boost + sort. TF-IDF scores are often ~0.05, so the flat cosine
+// boost would outweigh any relevance difference; scale it to the best score.
+function rankTfIdf(scored: RawScoredDoc[], topK: number, best: number): ScoredDoc[] {
+  return boostVerifiedInWindow(scored, VERIFIED_WINDOW_FACTOR * topK, VERIFIED_BOOST * best)
+    .sort((a, b) => b.score - a.score)
+    .map(({ relPath, title, raw, score }) => ({ relPath, title, raw, score: Math.round(score * 10000) / 10000 }));
+}
+
+function scoreTfIdf(docs: IndexedDoc[], query: string): RawScoredDoc[] {
   if (docs.length === 0) return [];
   const queryTokens = uniq(tokenize(query));
   if (queryTokens.length === 0) return [];
@@ -433,7 +450,7 @@ export function searchTfIdf(
     dfMap.set(term, df);
   }
 
-  const scored: Array<ScoredDoc & { verified: boolean }> = [];
+  const scored: RawScoredDoc[] = [];
   for (const d of docs) {
     let score = 0;
     for (const term of queryTokens) {
@@ -455,10 +472,7 @@ export function searchTfIdf(
     if (score > 0) scored.push({ relPath: d.relPath, title: d.title, raw: d.raw, score, verified: isVerified(d.raw) });
   }
 
-  return boostVerifiedInWindow(scored, VERIFIED_WINDOW_FACTOR * topK)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, topK)
-    .map(({ relPath, title, raw, score }) => ({ relPath, title, raw, score: Math.round(score * 10000) / 10000 }));
+  return scored;
 }
 
 function walk(dir: string, acc: string[]): void {
@@ -489,8 +503,8 @@ export function stripMarkdown(md: string): string {
   out = out.replace(/^---\n[\s\S]*?\n---\n?/, "");
   // Fenced code blocks
   out = out.replace(/```[\s\S]*?```/g, " ");
-  // Inline code
-  out = out.replace(/`[^`]*`/g, " ");
+  // Inline code: keep the text, it is often the exact name people search for
+  out = out.replace(/`([^`]*)`/g, "$1");
   // Images
   out = out.replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1");
   // Markdown links -> link text
@@ -502,11 +516,10 @@ export function stripMarkdown(md: string): string {
   out = out.replace(/^\s*>\s?/gm, "");
   out = out.replace(/^\s*[-*+]\s+/gm, "");
   out = out.replace(/^\s*\d+\.\s+/gm, "");
-  // Emphasis markers
+  // Emphasis markers. Underscores stay: NODE_MODULE_VERSION is a name, and
+  // tokenize trims the ones around a word.
   out = out.replace(/\*\*([^*]+)\*\*/g, "$1");
-  out = out.replace(/__([^_]+)__/g, "$1");
   out = out.replace(/\*([^*]+)\*/g, "$1");
-  out = out.replace(/_([^_]+)_/g, "$1");
   // Horizontal rules
   out = out.replace(/^\s*[-*_]{3,}\s*$/gm, "");
   return out;
@@ -514,8 +527,10 @@ export function stripMarkdown(md: string): string {
 
 export function tokenize(s: string): string[] {
   return s
+    .normalize("NFC")
     .toLowerCase()
-    .split(/\W+/)
+    .split(/[^\p{L}\p{M}\p{N}_]+/u)
+    .map((t) => t.replace(/^_+|_+$/g, ""))
     .filter((t) => t.length >= 3);
 }
 

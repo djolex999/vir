@@ -4,7 +4,7 @@ import { REJECTED_DIR } from "../pipeline/vaultDirs.js";
 import type { StateDb } from "./db.js";
 
 // One scalar from a note's frontmatter block, unquoted; null when absent.
-function frontmatterValue(content: string, key: string): string | null {
+export function frontmatterValue(content: string, key: string): string | null {
   const block = /^---\n([\s\S]*?)\n---/.exec(content)?.[1];
   if (block === undefined) return null;
   const m = new RegExp(`^${key}:\\s*(.+)$`, "m").exec(block);

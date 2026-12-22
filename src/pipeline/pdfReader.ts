@@ -60,10 +60,13 @@ export function scanPdfs(dir: string): PdfSource[] {
 }
 
 // Pure: metadata Title wins when non-blank; otherwise the filename (sans .pdf).
+// Always one line: the title goes into frontmatter, and a line break in it
+// could add keys there, such as `verified: true`.
 export function pdfTitle(metaTitle: string | undefined, filePath: string): string {
-  const t = (metaTitle ?? "").trim();
+  const oneLine = (s: string): string => s.replace(/[\s\p{Cc}]+/gu, " ").trim();
+  const t = oneLine(metaTitle ?? "");
   if (t.length > 0) return t;
-  return basename(filePath).replace(/\.pdf$/i, "");
+  return oneLine(basename(filePath).replace(/\.pdf$/i, ""));
 }
 
 async function readMetadataTitle(

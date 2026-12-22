@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -675,5 +675,74 @@ describe("TF-IDF verified boost is windowed too", () => {
     const hits = searchTfIdf(loadIndex(cfg), "redis", 2);
     expect(hits.map((h) => h.relPath)).not.toContain("patterns/verified-rule.md");
     expect(hits).toHaveLength(2);
+  });
+});
+
+describe("keyword search finds what the note says", () => {
+  let vault: string;
+  beforeEach(() => {
+    vault = mkdtempSync(join(tmpdir(), "vir-tfidf-words-"));
+    mkdirSync(join(vault, "vir", "patterns"), { recursive: true });
+  });
+  afterEach(() => rmSync(vault, { recursive: true, force: true }));
+  const note = (name: string, body: string): void =>
+    writeFileSync(join(vault, "vir", "patterns", `${name}.md`), body);
+  const find = (q: string): string[] =>
+    searchTfIdf(loadIndex({ vaultPath: vault, outputDir: "vir" } as unknown as Config), q).map((h) => h.title);
+
+  it.each([
+    ["Cyrillic", "Подешавање плаћања за претплату", "плаћања"],
+    ["Latin diacritics", "Podešavanje plaćanja", "plaćanja"],
+    ["decomposed diacritics", "Podešavanje plaćanja".normalize("NFD"), "plaćanja"],
+    ["a constant", "Fails on NODE_MODULE_VERSION mismatch", "NODE_MODULE_VERSION"],
+    ["inline code", "Run `better-sqlite3` rebuild", "sqlite3"],
+    ["a constant in inline code", "Fails on `NODE_MODULE_VERSION` mismatch", "NODE_MODULE_VERSION"],
+    ["a dunder name", "Read __dirname first", "dirname"],
+    ["underscore emphasis", "This is _really_ and __truly important__", "truly"],
+  ])("matches %s", (_label, body, query) => {
+    note("hit", body);
+    note("miss", "something unrelated entirely");
+    expect(find(query)).toEqual(["patterns/hit"]);
+  });
+});
+
+describe("the verified boost in a real keyword search", () => {
+  let vault: string;
+  beforeEach(() => {
+    vault = mkdtempSync(join(tmpdir(), "vir-tfidf-verified-"));
+    mkdirSync(join(vault, "vir", "patterns"), { recursive: true });
+    vi.mocked(embed).mockRejectedValue(new EmbedderError("down"));
+  });
+  afterEach(() => {
+    rmSync(vault, { recursive: true, force: true });
+    vi.mocked(embed).mockReset().mockResolvedValue([1, 0, 0]);
+  });
+  // "redis" once among `words` words: fewer words, stronger match.
+  const note = (name: string, words: number, verified: boolean): void =>
+    writeFileSync(
+      join(vault, "vir", "patterns", `${name}.md`),
+      `---\nverified: ${verified}\n---\nredis ${Array.from({ length: words }, (_, i) => `${name}x${i}`).join(" ")}\n`,
+    );
+  const top = async (k: number): Promise<string[]> => {
+    const cfg = { vaultPath: vault, outputDir: "vir", topicsDir: "topics" } as unknown as Config;
+    return (await search(cfg, {} as StateDb, "redis", k)).map((h) => h.title);
+  };
+
+  it("does not reach past the top 2×K", async () => {
+    for (let i = 0; i < 6; i += 1) note(`u${i}`, 18, false);
+    note("rule", 200, true);
+    expect(await top(2)).not.toContain("patterns/rule");
+  });
+
+  it("does not lift a much weaker match inside the window", async () => {
+    note("strong", 10, false);
+    note("weak", 100, true);
+    expect(await top(2)).toEqual(["patterns/strong", "patterns/weak"]);
+  });
+
+  it("still wins a near-tie", async () => {
+    note("strong", 10, false);
+    note("close", 11, true);
+    expect(await top(2)).toEqual(["patterns/close", "patterns/strong"]);
   });
 });
