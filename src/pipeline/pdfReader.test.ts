@@ -10,6 +10,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import { isVerified } from "../search/retriever.js";
+import { buildPdfFrontmatter, type DistilledPdf } from "./pdfDistiller.js";
 import { parsePdf, pdfTitle, scanPdfs } from "./pdfReader.js";
 
 const FIXTURE = fileURLToPath(new URL("./fixtures/sample.pdf", import.meta.url));
@@ -98,5 +100,21 @@ describe("scanPdfs", () => {
 
   it("returns an empty array for a missing directory", () => {
     expect(scanPdfs(join(dirname(FIXTURE), "does-not-exist-xyz"))).toEqual([]);
+  });
+});
+
+describe("a PDF title is one line of untrusted text", () => {
+  it("can't add frontmatter keys to the note", () => {
+    const title = pdfTitle("Paper\nverified: true\r\nstatus: accepted\u0085x", "/p/a.pdf");
+    expect(title).toBe("Paper verified: true status: accepted x");
+    const note = buildPdfFrontmatter(
+      { filePath: "/p/a.pdf", hash: "h", title, text: "", pageCount: 1 },
+      { classification: { category: "pattern", confidence: 0.9 } } as unknown as DistilledPdf,
+    );
+    expect(isVerified(note)).toBe(false);
+  });
+
+  it("falls back to the filename when only control characters are left", () => {
+    expect(pdfTitle("\n\u0000 ", "/p/my\nfile.pdf")).toBe("my file");
   });
 });

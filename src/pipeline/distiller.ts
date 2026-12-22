@@ -426,11 +426,30 @@ export async function callLLM(
 // cost.log. A failure here means the provider is down NOW — bail with one
 // clear error instead of entering the loop and burning N per-session retry
 // chains (and attempt-counter increments) on the same outage.
-const PROBE_TIMEOUT_MS = 15_000;
+// A timeout gets one longer second try: a cold `claude -p` start can take over
+// 15s, and giving up costs the whole scheduled run. Errors are not retried.
+const PROBE_TIMEOUTS_MS = [15_000, 30_000];
+
+class ProbeTimeoutError extends Error {}
 
 export async function probeProvider(
   config: Config,
   client: Anthropic | null,
+): Promise<void> {
+  for (const [i, ms] of PROBE_TIMEOUTS_MS.entries()) {
+    try {
+      return await probeOnce(config, client, ms);
+    } catch (err) {
+      const last = i === PROBE_TIMEOUTS_MS.length - 1;
+      if (last || !(err instanceof ProbeTimeoutError)) throw err;
+    }
+  }
+}
+
+async function probeOnce(
+  config: Config,
+  client: Anthropic | null,
+  timeoutMs: number,
 ): Promise<void> {
   const probe = callLLM(config, client, {
     prompt: "ping",
@@ -439,8 +458,8 @@ export async function probeProvider(
   });
   const timeout = new Promise<never>((_, reject) => {
     const t = setTimeout(
-      () => reject(new Error(`no response within ${PROBE_TIMEOUT_MS / 1000}s`)),
-      PROBE_TIMEOUT_MS,
+      () => reject(new ProbeTimeoutError(`no response within ${timeoutMs / 1000}s`)),
+      timeoutMs,
     );
     // Both branches handled: `probe.finally(...)` alone returned a promise
     // that re-rejected with nobody listening, and Node 20 kills the process

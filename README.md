@@ -528,7 +528,7 @@ with your distro, init system, and Node version.
 | `vir lint --legacy-related --fix` | free | Move that content into `## Details`, re-render the notes |
 | `vir prune`                 | free  | Dry run: agent-derived notes to demote    |
 | `vir prune --apply`         | free  | Demote them to `.rejected/` (never deletes) |
-| `vir prune --restore`       | free  | Put every pruned note back, exactly       |
+| `vir prune --restore`       | free  | Put pruned notes back (not rejected ones) |
 | `vir sync-claude`           | free  | Inject top knowledge into CLAUDE.md (and existing AGENTS.md; `--no-agents`, `--agents-only`; `--backfill-lessons` is a cheap paid step for older gotchas) |
 | `vir embed`                 | free  | Generate embeddings for semantic search   |
 | `vir embed --setup`         | free  | Install the local embedding provider (no Ollama needed) |

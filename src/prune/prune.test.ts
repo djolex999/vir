@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Config } from "../config.js";
 import { LockHeldError } from "../pipeline/lock.js";
+import { rejectNote } from "../cli/review.js";
 import { StateDb } from "../state/db.js";
 import { applyPrunePlan, buildPrunePlan, restorePruned } from "./prune.js";
 
@@ -195,6 +196,29 @@ describe("vir prune", () => {
     expect(rowAfter?.hash).toBe(rowBefore?.hash);
     expect(rowAfter?.pruned_at ?? null).toBeNull();
     expect(db.getEmbeddings(join(vault, "vir")).length).toBe(embBefore);
+  });
+
+  // `stamp` false = a rejection known only to the database, true = known only
+  // to the note file (made before the column existed).
+  it.each([false, true])("restore leaves a review-rejected note rejected (file stamp only: %s)", (stampOnly) => {
+    const note = seed({ sessionId: "aaaa1111", sub: "subagents", topic: "agent thing" });
+    const kept = seed({ sessionId: "bbbb2222", sub: "subagents", topic: "other thing" });
+    const rejected = rejectNote(note, join(vault, "vir"));
+    if (!stampOnly) {
+      writeFileSync(rejected, readFileSync(rejected, "utf8").replace(/^rejected_at:.*\n/m, ""));
+      db.markRejected("aaaa1111");
+    }
+    applyPrunePlan(db, cfg(), buildPrunePlan(db, cfg()), { lockPath });
+
+    const res = restorePruned(db, cfg(), { lockPath });
+
+    expect(existsSync(note)).toBe(false);
+    expect(existsSync(rejected)).toBe(true);
+    expect(existsSync(kept)).toBe(true);
+    expect(res).toEqual({ restored: 1, missing: 0, stillRejected: 1 });
+    // The prune is undone either way; only the rejection stands.
+    const row = db.getByPath(join(projects, "-h-app", "subagents", "aaaa1111.jsonl"));
+    expect(row?.pruned_at ?? null).toBeNull();
   });
 
   it("apply and restore acquire the lock", () => {

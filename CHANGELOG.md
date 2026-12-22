@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Keyword search finds more.** It now matches Cyrillic and Latin letters with diacritics, text in inline code, and names like `NODE_MODULE_VERSION`. A verified note still wins a near-tie, but no longer jumps ahead of much better matches.
+- **`vir schedule install` and `uninstall` can't wipe your cron jobs (Linux).** If the crontab can't be read, they stop with an error and change nothing. Before, a failed read counted as an empty crontab.
+- **`vir prune --restore` leaves notes you rejected in `.rejected/`** and counts them as "still rejected". `vir review --restore <note>` brings one back.
+- **A PDF's title can't mark its note as verified.** Line breaks in the title are removed before it goes into the frontmatter.
+- **A slow provider gets a second chance.** If the check before a run times out after 15 seconds, vir tries once more for 30 before giving up on the run.
+
 ## 0.44.0 — 2026-12-22
 
 **`vir ui` opens a page that shows what vir is connected to.**

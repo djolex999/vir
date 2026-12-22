@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import {
   callKie,
   costForRecord,
@@ -616,5 +616,40 @@ describe("probeProvider on a provider outage", () => {
       process.off("unhandledRejection", onUnhandled);
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("probeProvider when the provider is slow", () => {
+  const cfg = {
+    provider: "kie",
+    kieApiKey: "kie-test",
+    models: { classify: "claude-haiku-4-5", distill: "claude-sonnet-4-6" },
+  } as unknown as Config;
+  const never = (): Promise<Response> => new Promise(() => {});
+  const ok = async (): Promise<Response> =>
+    new Response(JSON.stringify({ content: [{ type: "text", text: "pong" }], usage: { input_tokens: 1, output_tokens: 1 } }));
+
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("asks once more after a timeout and passes if that answers", async () => {
+    const fetch = vi.fn(ok).mockImplementationOnce(never);
+    vi.stubGlobal("fetch", fetch);
+    const probe = probeProvider(cfg, null);
+    await vi.advanceTimersByTimeAsync(15_000);
+    await expect(probe).resolves.toBeUndefined();
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives up after the second timeout", async () => {
+    const fetch = vi.fn(never);
+    vi.stubGlobal("fetch", fetch);
+    const probe = expect(probeProvider(cfg, null)).rejects.toThrow(/no response within 30s/);
+    await vi.advanceTimersByTimeAsync(45_000);
+    await probe;
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 });

@@ -381,6 +381,7 @@ export interface PruneCandidateRow {
   project: string | null;
   pruned_at: string | null;
   prune_reason: string | null;
+  rejected_at: string | null;
   archived: number;
 }
 
@@ -908,11 +909,13 @@ export class StateDb {
   }
 
   listPruneCandidates(): PruneCandidateRow[] {
-    if (!this.columnsOf("sessions").has("pruned_at")) return [];
+    const cols = this.columnsOf("sessions");
+    if (!cols.has("pruned_at")) return [];
     return this.db
       .prepare(
         `SELECT path, entrypoint, category, topic, project,
-                pruned_at, prune_reason, COALESCE(archived,0) AS archived
+                pruned_at, prune_reason, COALESCE(archived,0) AS archived,
+                ${cols.has("rejected_at") ? "rejected_at" : "NULL AS rejected_at"}
          FROM sessions
          WHERE skipped = 0
            AND error IS NULL

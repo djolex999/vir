@@ -64,12 +64,22 @@ export function isCronAvailable(): boolean {
   return spawnSync("which", ["crontab"], { encoding: "utf8" }).status === 0;
 }
 
-// crontab -l exits non-zero ("no crontab for user") when none exists — treat
-// that as an empty crontab rather than an error.
+// `crontab -l` also exits non-zero when the user simply has none: "no crontab
+// for alice", or "can't open 'alice': No such file or directory" on busybox.
+const NO_CRONTAB = /no crontab for|can't open .*No such file or directory/i;
+
+// Any other failure throws. install/uninstall write back what this returns, so
+// reading a failure as "empty" would delete the user's other jobs.
 function readCrontab(): string {
-  const res = spawnSync("crontab", ["-l"], { encoding: "utf8" });
-  if (res.status === 0 && typeof res.stdout === "string") return res.stdout;
-  return "";
+  const res = spawnSync("crontab", ["-l"], {
+    encoding: "utf8",
+    env: { ...process.env, LC_ALL: "C" },
+  });
+  if (res.status === 0) return res.stdout;
+  const stderr = (res.stderr ?? "").trim();
+  if (NO_CRONTAB.test(stderr)) return "";
+  const why = stderr || res.error?.message || `exit ${res.status}`;
+  throw new Error(`could not read your crontab, so it was left unchanged: ${why}`);
 }
 
 function writeCrontab(content: string): void {
@@ -97,12 +107,18 @@ export function uninstall(): void {
 }
 
 export function status(): CronStatus {
-  const virLine = readCrontab()
+  const none: CronStatus = { installed: false, active: false, cadenceHours: null, configPath: null };
+  let crontab: string;
+  try {
+    crontab = readCrontab();
+  } catch {
+    // Status only reports: `vir status` and doctor must still print the rest.
+    return none;
+  }
+  const virLine = crontab
     .split("\n")
     .find((l) => l.includes(VIR_CRON_MARKER));
-  if (!virLine) {
-    return { installed: false, active: false, cadenceHours: null, configPath: null };
-  }
+  if (!virLine) return none;
   // A present cron line runs on schedule — there is no separate active state.
   return {
     installed: true,

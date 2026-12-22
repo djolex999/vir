@@ -13,6 +13,7 @@ import { acquireLock, releaseLock, LOCK_PATH } from "../pipeline/lock.js";
 import { makeSlug } from "../pipeline/slug.js";
 import { CATEGORY_DIR, REJECTED_DIR } from "../pipeline/writer.js";
 import type { PruneCandidateRow, StateDb } from "../state/db.js";
+import { frontmatterValue } from "../state/rejections.js";
 import { buildSources } from "../sources/registry.js";
 import type { SessionSource } from "../sources/types.js";
 import { classifyRowWith, type PruneDecision } from "./classify.js";
@@ -213,6 +214,9 @@ export function applyPrunePlan(
 export interface PruneRestoreResult {
   restored: number;
   missing: number;
+  // The owner rejected these in `vir review`. The prune is undone, but the note
+  // stays in `.rejected/`; only `vir review --restore` brings it back.
+  stillRejected: number;
 }
 
 export function restorePruned(
@@ -226,14 +230,25 @@ export function restorePruned(
     const rejectedDir = join(vaultRoot(cfg), REJECTED_DIR);
     let restored = 0;
     let missing = 0;
+    let stillRejected = 0;
     const sources = buildSources(cfg);
 
     for (const row of db.listPruneCandidates()) {
       if (row.pruned_at === null) continue;
       const item = toItem(row, cfg, sources);
       const src = join(rejectedDir, `${item.slug}.md`);
-      if (existsSync(src)) {
-        const stripped = removeFrontmatterKeys(readFileSync(src, "utf8"), [
+      const content = existsSync(src) ? readFileSync(src, "utf8") : null;
+      // The file stamp covers rejections not yet synced to the database.
+      if (
+        row.rejected_at !== null ||
+        (content !== null && frontmatterValue(content, "rejected_at") !== null)
+      ) {
+        db.clearPruned(row.path);
+        stillRejected += 1;
+        continue;
+      }
+      if (content !== null) {
+        const stripped = removeFrontmatterKeys(content, [
           PRUNED_AT,
           PRUNE_REASON,
         ]);
@@ -248,7 +263,7 @@ export function restorePruned(
       db.clearPruned(row.path);
       restored += 1;
     }
-    return { restored, missing };
+    return { restored, missing, stillRejected };
   } finally {
     releaseLock(lockPath);
   }
