@@ -893,7 +893,7 @@ program
   .description(
     "Add an already-summarized note from another app to the vault (no LLM call)",
   )
-  .requiredOption("--source <name>", "Where the note comes from: muninn")
+  .requiredOption("--source <name>", "Where the note comes from: muninn | capture")
   .option("--with-transcript", "Keep the transcript in the vault copy")
   .action(runAction(ingestCommand));
 

@@ -200,3 +200,58 @@ describe("an ingested meeting in retrieval", () => {
     expect(rows[0]).toMatchObject({ category: "meeting", topic: "Launch sync", embeddingModel: "nomic-embed-text" });
   });
 });
+
+const CAPTURE = (body = "Body about zeppelins."): string =>
+  `---\nid: "0b9f7c1e-1111-4222-8333-444455556666"\ntitle: "Zeppelin post"\nkind: "article"\nproject: "virgram"\nurl: "https://example.com/x"\n---\n# Zeppelin post\n\n${body}\n`;
+
+function captureFile(name: string, text = CAPTURE()): string {
+  const p = join(dir, name);
+  writeFileSync(p, text);
+  return p;
+}
+
+describe("ingestNote --source capture", () => {
+  it("writes captures/<id>.md, and the same content from another path keeps the vector", async () => {
+    const r = await ingestNote(captureFile("a.md"), "capture", {}, { db, writer });
+    expect(r).toMatchObject({
+      relPath: "captures/0b9f7c1e-1111-4222-8333-444455556666.md",
+      status: "created",
+      embedding: "embedded",
+    });
+    const again = await ingestNote(captureFile("b.md"), "capture", {}, { db, writer });
+    expect(again).toMatchObject({ status: "unchanged", embedding: "kept" });
+    expect(embedded).toHaveLength(1);
+  });
+
+  it("refuses an id that belongs to the other source, both ways, and leaves that note alone", async () => {
+    const m = await ingestNote(src, "muninn", {}, { db, writer });
+    const before = readFileSync(m.notePath, "utf8");
+    const clash = captureFile("c.md", `---\nid: ${m.id}\ntitle: x\n---\nb\n`);
+    await expect(ingestNote(clash, "capture", {}, { db, writer })).rejects.toThrow(/already belongs to source muninn/);
+    expect(readFileSync(m.notePath, "utf8")).toBe(before);
+    expect(db.getMeeting(m.id)?.source).toBe("muninn");
+
+    const c = await ingestNote(captureFile("d.md"), "capture", {}, { db, writer });
+    const reverse = captureFile("e.md", `---\nmuninn: 1\nid: "${c.id}"\n---\nb\n`);
+    await expect(ingestNote(reverse, "muninn", {}, { db, writer })).rejects.toThrow(/already belongs to source capture/);
+    expect(db.getMeeting(c.id)?.source).toBe("capture");
+  });
+
+  it("is served as its own type, not as a meeting", async () => {
+    await ingestNote(src, "muninn", {}, { db, writer });
+    await ingestNote(captureFile("a.md"), "capture", {}, { db, writer });
+    expect(db.getMeetingEmbeddings().map((r) => r.category).sort()).toEqual(["capture", "meeting"]);
+    const { hits } = await searchWithOutcome(cfg, db, "zeppelins", 5);
+    const hit = hits.find((h) => h.filePath.includes("/captures/"));
+    expect(hit).toBeDefined();
+    if (!hit) return;
+    expect(buildQueryResults([hit], join(cfg.vaultPath, "vir"))[0]?.category).toBe("capture");
+    expect(hitMeta(hit)).toEqual({
+      topic: "Zeppelin post",
+      type: "capture",
+      category: "article",
+      project: "virgram",
+      url: "https://example.com/x",
+    });
+  });
+});

@@ -1947,15 +1947,16 @@ export class StateDb {
   }
 
   // Shaped like session EmbeddingRow so the retriever concats it with the
-  // other layers. category is the fixed "meeting" bucket.
+  // other layers. category follows the source: "capture" or "meeting".
   getMeetingEmbeddings(): EmbeddingRow[] {
     if (!this.hasMeetingsTable()) return [];
     const rows = this.db
       .prepare(
-        `SELECT note_path, embedding, title, project, embedding_model, embedding_dim
+        `SELECT source, note_path, embedding, title, project, embedding_model, embedding_dim
          FROM meetings WHERE embedding IS NOT NULL`,
       )
       .all() as Array<{
+      source: string;
       note_path: string;
       embedding: string;
       title: string;
@@ -1977,7 +1978,7 @@ export class StateDb {
       out.push({
         sessionId: deriveSessionId(r.note_path),
         topic: r.title,
-        category: "meeting",
+        category: r.source === "capture" ? "capture" : "meeting",
         project: r.project ?? "",
         filePath: r.note_path,
         embedding: vec,

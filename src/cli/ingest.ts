@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { loadConfig } from "../config.js";
+import { buildCaptureNote, captureRelPath, parseCaptureNote } from "../ingest/capture.js";
 import {
   buildMeetingNote,
   INGEST_SOURCES,
@@ -53,6 +54,19 @@ function readSource(file: string): { path: string; raw: string } {
   }
 }
 
+function renderNote(raw: string, path: string, source: IngestSource, withTranscript: boolean) {
+  if (source === "capture") {
+    const note = parseCaptureNote(raw);
+    return { note, content: buildCaptureNote(note), relPath: captureRelPath(note.id) };
+  }
+  const note = parseMuninnNote(raw);
+  return {
+    note,
+    content: buildMeetingNote(note, path, source, { withTranscript }),
+    relPath: meetingRelPath(note.id),
+  };
+}
+
 // The work behind `vir ingest`, without the lock or the output line, so tests
 // can run it against a temp vault and a real SQLite file. No LLM call: the
 // only cost is one local embedding call when a provider is available.
@@ -63,18 +77,18 @@ export async function ingestNote(
   deps: { db: StateDb; writer: VaultWriter },
 ): Promise<IngestResult> {
   const { path, raw } = readSource(file);
-  const note = parseMuninnNote(raw);
-  const content = buildMeetingNote(note, path, source, {
-    withTranscript: opts.withTranscript === true,
-  });
-  const relPath = meetingRelPath(note.id);
+  const { note, content, relPath } = renderNote(raw, path, source, opts.withTranscript === true);
   const prev = deps.db.getMeeting(note.id);
+  if (prev && prev.source !== source) {
+    throw new IngestError(`id '${note.id}' already belongs to source ${prev.source}`);
+  }
   const notePath = deps.writer.writeMeeting(relPath, content, {
     isNew: prev === null,
     title: note.title,
     kind: note.kind,
     project: note.project,
     date: note.date,
+    fallbackProject: source === "capture" ? "capture" : "meeting",
   });
   const { created, contentChanged } = deps.db.recordMeeting({
     id: note.id,

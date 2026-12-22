@@ -50,7 +50,7 @@ pages: 11
 body about self-attention`;
 
 describe("QUERY_TYPES", () => {
-  it("includes pdf, insight and meeting alongside session, article, topic, and all", () => {
+  it("includes pdf, insight, meeting and capture alongside session, article, topic, and all", () => {
     expect([...QUERY_TYPES]).toEqual([
       "session",
       "article",
@@ -58,6 +58,7 @@ describe("QUERY_TYPES", () => {
       "pdf",
       "insight",
       "meeting",
+      "capture",
       "all",
     ]);
   });

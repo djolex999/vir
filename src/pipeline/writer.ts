@@ -431,7 +431,14 @@ export class VaultWriter {
   writeMeeting(
     relPath: string,
     content: string,
-    entry: { isNew: boolean; title: string; kind: string; project: string | null; date: string | null },
+    entry: {
+      isNew: boolean;
+      title: string;
+      kind: string;
+      project: string | null;
+      date: string | null;
+      fallbackProject: string;
+    },
   ): string {
     const fullPath = join(this.root, relPath);
     mkdirSync(dirname(fullPath), { recursive: true });
@@ -441,14 +448,14 @@ export class VaultWriter {
         date: (entry.date ?? new Date().toISOString()).slice(0, 10),
         topic: entry.title,
         category: entry.kind,
-        project: entry.project ?? "meeting",
+        project: entry.project ?? entry.fallbackProject,
         relPath,
       });
       this.appendLog({
         ts: new Date().toISOString().slice(0, 16).replace("T", " "),
         category: entry.kind,
         topic: entry.title,
-        project: entry.project ?? "meeting",
+        project: entry.project ?? entry.fallbackProject,
       });
     }
     return fullPath;

@@ -7,7 +7,7 @@ import { kebab } from "../pipeline/slug.js";
 // Markdown, so ingest copies the summary into the vault as-is: no LLM call.
 
 export const MEETINGS_SUBDIR = "meetings";
-export const INGEST_SOURCES = ["muninn"] as const;
+export const INGEST_SOURCES = ["muninn", "capture"] as const;
 export type IngestSource = (typeof INGEST_SOURCES)[number];
 
 export class IngestError extends Error {}
@@ -68,7 +68,7 @@ export function splitFrontmatter(
   return { fields, body: text.slice(m[0].length) };
 }
 
-function str(v: ReturnType<typeof parseScalar> | undefined): string | null {
+export function str(v: ReturnType<typeof parseScalar> | undefined): string | null {
   if (v === null || v === undefined || Array.isArray(v)) return null;
   const s = String(v).trim();
   return s.length > 0 ? s : null;
@@ -77,7 +77,7 @@ function str(v: ReturnType<typeof parseScalar> | undefined): string | null {
 // The id keys the vault note, so it must be safe as part of a file name. Check
 // the dangerous characters rather than an expected shape: Muninn ids are slugs
 // today, but a non-ASCII or differently cased id is still a valid id.
-function checkId(id: string): void {
+export function checkId(id: string): void {
   if (id.length > 200) throw new IngestError("frontmatter `id` is longer than 200 characters");
   if (/[/\\\0-\x1f\x7f]/.test(id) || id.includes("..")) {
     throw new IngestError("frontmatter `id` contains a path separator, '..' or a control character");
