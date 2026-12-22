@@ -82,7 +82,7 @@ export function readPreflightFailure(
 const AUTH_FAILURE = /authenticat|oauth|log ?in|401|unauthori[sz]ed/i;
 
 // Who is logged out, and the one thing the user has to do, when we know it.
-function authRemedy(
+export function authRemedy(
   provider: string,
   message: string,
 ): { agent: string; fix: string } | null {

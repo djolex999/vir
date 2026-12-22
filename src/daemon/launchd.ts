@@ -63,7 +63,7 @@ export function plistPath(): string {
   return PLIST_PATH;
 }
 
-function escapeXml(s: string): string {
+export function escapeXml(s: string): string {
   return s
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")

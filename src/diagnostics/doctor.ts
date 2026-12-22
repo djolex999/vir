@@ -78,7 +78,7 @@ const fail = (label: string, detail?: string): CheckResult => ({
   detail,
 });
 
-function collapseHome(p: string): string {
+export function collapseHome(p: string): string {
   const h = homedir();
   return p.startsWith(h) ? "~" + p.slice(h.length) : p;
 }
@@ -99,7 +99,7 @@ async function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 }
 
 // ── 1. config ────────────────────────────────────────────────────────────────
-function checkConfig(): { result: CheckResult; cfg: Config | null } {
+export function checkConfig(): { result: CheckResult; cfg: Config | null } {
   if (!existsSync(CONFIG_PATH)) {
     return { result: fail("config", "missing — run vir init"), cfg: null };
   }
@@ -137,14 +137,14 @@ function checkConfig(): { result: CheckResult; cfg: Config | null } {
 // ── 2. api key / provider auth ──────────────────────────────────────────────
 // codex-cli: `codex login status` instead of a ping — a codex exec call costs
 // ~19k tokens of harness preamble, too much for a health check.
-interface CodexLoginStatus {
+export interface CodexLoginStatus {
   code: number | null;
   stdout: string;
   // A spawn failure other than "not installed" (timeout, crash).
   error?: string;
 }
 
-function codexLoginStatus(): CodexLoginStatus | null {
+export function codexLoginStatus(): CodexLoginStatus | null {
   const r = spawnSync(resolveBin("codex"), ["login", "status"], {
     encoding: "utf8",
     timeout: 15_000,
@@ -263,7 +263,7 @@ function checkProviderPreflight(): CheckResult | null {
 }
 
 // ── 3. vault path ─────────────────────────────────────────────────────────────
-function checkVaultPath(cfg: Config): CheckResult {
+export function checkVaultPath(cfg: Config): CheckResult {
   const p = cfg.vaultPath;
   if (!existsSync(p)) return fail("vault path", `${collapseHome(p)} — missing`);
   if (!statSync(p).isDirectory()) {
@@ -636,7 +636,7 @@ function checkBackup(): CheckResult | null {
 // 8-field VirDoctorResult is a cross-repo contract).
 // Reads the failure rows and resolves recoverability against the filesystem:
 // `vir reconcile` can only retry a session whose transcript still exists.
-function checkDistillFailures(): CheckResult | null {
+export function checkDistillFailures(): CheckResult | null {
   let db: StateDb | null = null;
   try {
     db = new StateDb(STATE_PATH, { readonly: true });
@@ -1023,7 +1023,7 @@ function readVirVersion(): string {
 // mtime is the truest "last poll" signal — distinct from the DB's last *distill*
 // (most recent processed_at), which only advances when a session actually
 // changed. Returns null when the daemon has never run.
-function lastPollAt(): string | null {
+export function lastPollAt(): string | null {
   try {
     return existsSync(DAEMON_LOG_PATH)
       ? statSync(DAEMON_LOG_PATH).mtime.toISOString()

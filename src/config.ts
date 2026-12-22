@@ -274,20 +274,25 @@ export function migrateConfigJson(raw: Record<string, unknown>): {
   return { json, changed: true };
 }
 
-function writeConfigFile(json: unknown): void {
-  // config.json contains API keys — owner read/write only, from the first
-  // byte. Writing in place created the file with the default umask (often
-  // 0644) and left an existing file's wider mode in place until the chmod.
-  // A 0600 temp file renamed over it is never readable by anyone else.
-  const tmp = `${CONFIG_PATH}.${process.pid}.tmp`;
+// Owner read/write only, from the first byte. Writing in place would create the
+// file with the default umask (often 0644) and leave an existing file's wider
+// mode in place until a chmod. A 0600 temp file renamed over it is never
+// readable by anyone else.
+export function writePrivateFile(path: string, text: string): void {
+  const tmp = `${path}.${process.pid}.tmp`;
   try {
-    writeFileSync(tmp, JSON.stringify(json, null, 2), { mode: 0o600 });
+    writeFileSync(tmp, text, { mode: 0o600 });
     chmodSync(tmp, 0o600);
-    renameSync(tmp, CONFIG_PATH);
+    renameSync(tmp, path);
   } catch (err) {
     rmSync(tmp, { force: true });
     throw err;
   }
+}
+
+function writeConfigFile(json: unknown): void {
+  // Holds the API keys.
+  writePrivateFile(CONFIG_PATH, JSON.stringify(json, null, 2));
 }
 
 export function loadConfig(): Config {

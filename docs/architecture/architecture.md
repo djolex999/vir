@@ -29,7 +29,7 @@ vir is a local-first Node CLI and daemon. It distills Claude Code session transc
 
 ```
 src/
-  cli.ts              # commander wiring for 29 actions (1,269 lines); big command bodies live in cli/
+  cli.ts              # commander wiring for 36 actions (1,404 lines); big command bodies live in cli/
   config.ts           # ~/.vir/config.json (zod, dir 0700 / file 0600)
   cli/                # runAction chokepoint, guards (lock + paid-step confirm), one module per large
                       #   command (init, lint, embed, summarize, audit, compose, dedupe), review, reconcile
@@ -43,6 +43,7 @@ src/
   cost/               # provider-aware pricing, ~/.vir/cost.log, report
   daemon/             # launchd / systemd / cron router
   diagnostics/        # vir doctor, failure and preflight markers
+  dashboard/          # vir ui: gather.ts (read-only checks) and render.ts (one static page, no JavaScript)
   output/json.ts      # --json wire types shared with the Obsidian plugin
   ui/                 # display.ts (intended single console owner), notifications
 eval/                 # offline retrieval + distill A/B + usefulness harness; imports src one-way
@@ -61,7 +62,7 @@ vir has no HTTP routes. Its surfaces are CLI commands, MCP tools and the `--json
 | Ingest | `run`, `reconcile`, `projects [include\|exclude]`, `embed` |
 | Use | `query`, `compose`, `summarize`, `sync-claude`, `status` |
 | Curate | `review` (+ `--json`), `audit`, `prune`, `dedupe`, `lint` |
-| Operate | `init`, `schedule install\|uninstall`, `doctor`, `cost`, `queries`, `calibrate`, `notifications`, `mcp run\|install\|uninstall\|status` |
+| Operate | `init`, `schedule install\|uninstall`, `ui`, `doctor`, `cost`, `queries`, `calibrate`, `notifications`, `mcp run\|install\|uninstall\|status` |
 
 **MCP tools** (`src/mcp/tools.ts:4-11`):
 
