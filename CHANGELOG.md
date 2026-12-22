@@ -10,6 +10,12 @@
 - **`vir projects` and `vir doctor` are faster:** they no longer read every transcript in full just to count them.
 - **`vir doctor` and `vir mcp status` ask Claude Code about vir only,** instead of waiting for a health check of every MCP server.
 
+**vir reads compressed Codex sessions.**
+
+- Codex compresses older sessions to `.jsonl.zst`, and vir used to skip them without saying so. They now become notes like any other session, and one that is compressed after it was distilled is not distilled again.
+- This needs Node 22.15 or newer. On an older Node, `vir run`, `vir projects`, `vir init`, `vir doctor` and `vir ui` say that compressed sessions can't be read. The background job uses the Node it was installed with, so check that one too.
+- Damaged or cut-off files are skipped.
+
 ## 0.43.0 — 2026-12-22
 
 **Captures and meeting notes are their own galaxies: linked to your notes, but no longer mixed into them.**
