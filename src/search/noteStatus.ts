@@ -1,5 +1,6 @@
 import type { GroundRow } from "../state/db.js";
-import { isCapture, isVerified } from "./retriever.js";
+import { isCapture } from "./external.js";
+import { isVerified } from "./retriever.js";
 
 // How far a retrieved note can be trusted, for the agent reading it. Agents
 // that know which facts are confirmed lean on those without re-checking; a note

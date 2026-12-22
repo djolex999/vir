@@ -83,11 +83,6 @@ export function boostVerifiedInWindow<T extends { score: number; verified: boole
 // Cheap frontmatter check — true only when the YAML block has `verified: true`.
 // Exported so the query log records per-hit verified status without a second
 // drift-prone reimplementation (the kebabLite lesson).
-// Text saved from other apps (`vir ingest --source capture`), not written by vir.
-export function isCapture(raw: string): boolean {
-  return /^---\n(?:(?!---\n).*\n)*?type: capture\n/.test(raw);
-}
-
 export function isVerified(raw: string): boolean {
   const m = raw.match(/^---\n([\s\S]*?)\n---/);
   if (!m?.[1]) return false;
