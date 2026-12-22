@@ -21,6 +21,7 @@ const MAX_INGEST_BYTES = 5 * 1024 * 1024;
 
 export interface IngestOptions {
   source?: string;
+  remove?: string;
   withTranscript?: boolean;
 }
 
@@ -112,6 +113,20 @@ export async function ingestNote(
   };
 }
 
+// Undo an ingest: the note file, its index line, then the row. The row goes
+// last, so after a crash the next remove still finds it and finishes. An id
+// that is gone, or belongs to another source, is "absent", not an error.
+export function removeNote(
+  id: string,
+  source: IngestSource,
+  deps: { db: StateDb; writer: VaultWriter },
+): { status: "removed" | "absent" } {
+  if (deps.db.getMeeting(id)?.source !== source) return { status: "absent" };
+  deps.writer.removeIngested(source === "capture" ? captureRelPath(id) : meetingRelPath(id));
+  deps.db.deleteMeeting(id, source);
+  return { status: "removed" };
+}
+
 const EMBEDDING_LABEL: Record<IngestResult["embedding"], string> = {
   embedded: "embedded",
   kept: "embedding kept",
@@ -122,13 +137,20 @@ const EMBEDDING_LABEL: Record<IngestResult["embedding"], string> = {
 // Muninn runs this on a background thread after each note and shows stderr in
 // its Settings on failure, so: one line on stdout on success, a thrown error
 // (runAction prints it to stderr and sets exit code 1) on failure.
-export async function ingestCommand(file: string, opts: IngestOptions): Promise<void> {
+export async function ingestCommand(file: string | undefined, opts: IngestOptions): Promise<void> {
   const source = opts.source;
   if (source === undefined || !(INGEST_SOURCES as readonly string[]).includes(source)) {
     throw new IngestError(
       `vir ingest: --source must be one of: ${INGEST_SOURCES.join(", ")}` +
         (source === undefined ? "" : ` (got '${source}')`),
     );
+  }
+  const remove = opts.remove;
+  if ((file === undefined) === (remove === undefined)) {
+    throw new IngestError("vir ingest: pass either a file or --remove <id>");
+  }
+  if (remove !== undefined && source !== "capture") {
+    throw new IngestError("vir ingest: --remove is only supported for --source capture");
   }
   const cfg = loadConfig();
   try {
@@ -144,7 +166,12 @@ export async function ingestCommand(file: string, opts: IngestOptions): Promise<
   const db = new StateDb();
   try {
     const writer = new VaultWriter(cfg, db);
-    const r = await ingestNote(file, source as IngestSource, { withTranscript: opts.withTranscript }, { db, writer });
+    if (remove !== undefined) {
+      const { status } = removeNote(remove, source as IngestSource, { db, writer });
+      ui.line(status === "removed" ? `vir: removed ${captureRelPath(remove)}` : `vir: absent ${remove}`);
+      return;
+    }
+    const r = await ingestNote(file as string, source as IngestSource, { withTranscript: opts.withTranscript }, { db, writer });
     ui.line(`vir: ${r.status} ${r.relPath} (${EMBEDDING_LABEL[r.embedding]})`);
   } catch (err) {
     if (err instanceof IngestError && !err.message.startsWith("vir ingest:")) {

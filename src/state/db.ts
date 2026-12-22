@@ -1876,6 +1876,12 @@ export class StateDb {
     return this.listMeetingsWhere("WHERE id = ?", [id])[0] ?? null;
   }
 
+  // Scoped to the source, so one app's cleanup can't delete another's note.
+  deleteMeeting(id: string, source: string): boolean {
+    if (!this.hasMeetingsTable()) return false;
+    return this.db.prepare("DELETE FROM meetings WHERE id = ? AND source = ?").run(id, source).changes > 0;
+  }
+
   listMeetings(): MeetingRow[] {
     if (!this.hasMeetingsTable()) return [];
     return this.listMeetingsWhere("", []);

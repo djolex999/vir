@@ -20,7 +20,7 @@ import { VaultWriter } from "../pipeline/writer.js";
 import type { EmbeddingProvider } from "../search/provider.js";
 import { searchWithOutcome } from "../search/retriever.js";
 import { StateDb } from "../state/db.js";
-import { ingestNote } from "./ingest.js";
+import { ingestCommand, ingestNote, removeNote } from "./ingest.js";
 
 // `vir ingest` against a real SQLite file and a temp vault: the properties
 // Muninn depends on (re-ingest and rename keep one note; the transcript stays
@@ -253,5 +253,46 @@ describe("ingestNote --source capture", () => {
       project: "virgram",
       url: "https://example.com/x",
     });
+  });
+});
+
+describe("removeNote", () => {
+  const indexText = (): string => readFileSync(join(cfg.vaultPath, "vir", "index.md"), "utf8");
+
+  it("removes the file, the index line and the row, and is safe to repeat", async () => {
+    const r = await ingestNote(captureFile("a.md"), "capture", {}, { db, writer });
+    expect(indexText()).toContain(r.id);
+    expect(removeNote(r.id, "capture", { db, writer })).toEqual({ status: "removed" });
+    expect(existsSync(r.notePath)).toBe(false);
+    expect(db.getMeeting(r.id)).toBeNull();
+    expect(indexText()).not.toContain(r.id);
+    expect(removeNote(r.id, "capture", { db, writer })).toEqual({ status: "absent" });
+  });
+
+  it("never touches a note from another source", async () => {
+    const m = await ingestNote(src, "muninn", {}, { db, writer });
+    expect(removeNote(m.id, "capture", { db, writer })).toEqual({ status: "absent" });
+    expect(existsSync(m.notePath)).toBe(true);
+    expect(db.getMeeting(m.id)).not.toBeNull();
+  });
+
+  it("still clears the row when the file was already deleted by hand", async () => {
+    const r = await ingestNote(captureFile("a.md"), "capture", {}, { db, writer });
+    rmSync(r.notePath);
+    expect(removeNote(r.id, "capture", { db, writer })).toEqual({ status: "removed" });
+    expect(db.getMeeting(r.id)).toBeNull();
+  });
+});
+
+describe("ingestCommand arguments", () => {
+  it("wants either a file or --remove, not both and not neither", async () => {
+    await expect(ingestCommand("a.md", { source: "capture", remove: "x" })).rejects.toThrow(/either a file or --remove/);
+    await expect(ingestCommand(undefined, { source: "capture" })).rejects.toThrow(/either a file or --remove/);
+  });
+
+  it("allows --remove only for captures", async () => {
+    await expect(ingestCommand(undefined, { source: "muninn", remove: "x" })).rejects.toThrow(
+      /only supported for --source capture/,
+    );
   });
 });

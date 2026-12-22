@@ -461,6 +461,13 @@ export class VaultWriter {
     return fullPath;
   }
 
+  // Undo writeMeeting: the note file and its index line. log.md is a history and
+  // keeps its entry. A file already deleted by hand is fine.
+  removeIngested(relPath: string): void {
+    rmSync(join(this.root, relPath), { force: true });
+    dropIndexRow(this.root, relPath);
+  }
+
   // Embed an ingested note now, after its row is recorded (so the store always
   // finds the row). Best-effort like every write-time embed: a miss leaves the
   // vector NULL and the end-of-run sweep or `vir embed` fills it later.
