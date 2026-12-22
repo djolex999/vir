@@ -6,6 +6,7 @@ import {
   saveConfig,
   type Config,
 } from "../config.js";
+import { projectDecision } from "../pipeline/projects.js";
 import type { PendingProjectInfo } from "../pipeline/run.js";
 import * as ui from "../ui/display.js";
 
@@ -26,11 +27,11 @@ export function buildProjectChoices(
   // Default is over-capture: everything not explicitly excluded starts
   // CHECKED. Claude Code transcripts prune at ~30 days, so an accidental enter that
   // includes too much costs cents; one that excludes too much loses the
-  // sessions forever.
+  // sessions forever. Only temp-folders, excluded by default, starts unticked.
   return projects.map((p) => ({
     name: `${p.name.padEnd(nameWidth)}  ${String(p.sessionCount).padStart(3)} session${p.sessionCount === 1 ? " " : "s"}  ~${ui.formatUsd(p.estCost)}`,
     value: p.name,
-    checked: existing[p.name] !== "exclude",
+    checked: projectDecision(p.name, existing) !== "exclude",
   }));
 }
 

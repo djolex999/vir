@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { Config } from "../config.js";
+import { projectDecision } from "../pipeline/projects.js";
 import { buildSources, resolveSource, scanAll } from "../sources/registry.js";
 import type { StateDb } from "../state/db.js";
 import { parseJournalFile, type JournalEvent } from "./events.js";
@@ -30,7 +31,7 @@ export function ingestJournal(cfg: Config, db: StateDb): IngestSummary {
     const source = resolveSource(sources, s.path);
     try {
       const project = source.projectName(s.path);
-      if (cfg.projects[project] === "exclude") {
+      if (projectDecision(project, cfg.projects) === "exclude") {
         summary.skippedExcluded += 1;
         continue;
       }
@@ -66,7 +67,7 @@ export function ingestJournal(cfg: Config, db: StateDb): IngestSummary {
 }
 
 export function loadJournalSessions(cfg: Config, db: StateDb): JournalSession[] {
-  return db.listJournalSessions().filter((s) => cfg.projects[s.project] !== "exclude");
+  return db.listJournalSessions().filter((s) => projectDecision(s.project, cfg.projects) !== "exclude");
 }
 
 export function journalDays(sessions: JournalSession[], timeZone: string): string[] {

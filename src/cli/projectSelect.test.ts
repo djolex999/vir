@@ -33,3 +33,13 @@ describe("decisionsFromSelection", () => {
     });
   });
 });
+
+describe("buildProjectChoices: temp-folders", () => {
+  const p = [{ name: "temp-folders", sessionCount: 3, totalBytes: 1, estCost: 0 }];
+  it("starts unticked, unlike every other undecided project", () => {
+    expect(buildProjectChoices(p, {})[0]?.checked).toBe(false);
+  });
+  it("stays ticked once included", () => {
+    expect(buildProjectChoices(p, { "temp-folders": "include" })[0]?.checked).toBe(true);
+  });
+});

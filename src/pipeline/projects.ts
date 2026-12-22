@@ -24,7 +24,7 @@ function defaultReadDir(path: string): string[] {
 // replacing every non-alphanumeric character with "-". Apply the same
 // encoding to real dir names so on-disk candidates compare against the
 // encoded segments byte-for-byte.
-function encodeSegment(name: string): string {
+export function encodeSegment(name: string): string {
   return name.replace(/[^A-Za-z0-9]/g, "-");
 }
 
@@ -87,6 +87,34 @@ export function decodeProjectName(
   }
   const leaf = resolveEncoded("/", name.slice(1), readDir);
   return leaf ?? name;
+}
+
+// Test runs, scripts and folder-less desktop chats start sessions in throwaway
+// directories. One undecided project each buried the real ones (224 of 383 on
+// the reference machine), so they all share this one.
+export const TEMP_PROJECT = "temp-folders";
+
+// The system temp roots, plus the per-chat folders the Claude desktop app makes.
+// Takes the encoded cwd, so it also works once the folder is gone.
+const TEMP_FOLDER =
+  /^-(?:private-)?(?:tmp|var-tmp|var-folders)(?:-|$)|-Application-Support-Claude-scratch-workspaces-/;
+
+export function isTempFolder(encodedCwd: string): boolean {
+  return TEMP_FOLDER.test(encodedCwd);
+}
+
+type Decisions = Record<string, "include" | "exclude">;
+
+// A temp folder the user already decided on by name keeps that name, and with
+// it the decision.
+export function tempAwareName(name: string, encodedCwd: string, decisions: Decisions): string {
+  return isTempFolder(encodedCwd) && decisions[name] === undefined ? TEMP_PROJECT : name;
+}
+
+// The saved decision, or the built-in one: temp-folders is excluded until the
+// user includes it. Undefined = undecided.
+export function projectDecision(name: string, decisions: Decisions): "include" | "exclude" | undefined {
+  return decisions[name] ?? (name === TEMP_PROJECT ? "exclude" : undefined);
 }
 
 // A transcript's category from its on-disk layout. Real shapes:
@@ -234,7 +262,7 @@ export function decideProject(
   configured: Record<string, "include" | "exclude">,
   flags?: RunProjectFlags,
 ): ProjectDecision {
-  const configuredDecision = configured[name];
+  const configuredDecision = projectDecision(name, configured);
   if (configuredDecision === "exclude") return "exclude";
   if (flags?.excludeProject?.includes(name) === true) return "flag-skip";
   if (
