@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.44.0 — 2026-12-22
 
 **`vir ui` opens a page that shows what vir is connected to.**
 
