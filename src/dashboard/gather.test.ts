@@ -62,15 +62,20 @@ describe("sourceConnection", () => {
     expect(c.fix).toBe("vir init");
   });
 
-  it("offers no fix for compressed sessions vir can't read", () => {
-    const c = sourceConnection({ ...base, dir: undefined, folder: null, fallback: folder(0, 52) });
-    expect(c.state).toBe("not-set-up");
-    expect(c.detail).toContain("52");
-    expect(c.fix).toBeNull();
+  it("names the Node version when compressed sessions can't be read", () => {
+    const unset = sourceConnection({ ...base, dir: undefined, folder: null, fallback: folder(0, 52) });
+    expect(unset).toMatchObject({ state: "not-set-up", fix: null });
+    for (const c of [unset, sourceConnection({ ...base, folder: folder(0, 52) })]) {
+      expect(c.detail).toContain("52");
+      expect(c.detail).toContain("Node 22.15");
+    }
   });
 
-  it("says so when only some files are compressed", () => {
-    expect(sourceConnection({ ...base, folder: folder(3, 2) }).detail).toContain("2 compressed");
+  it("says so when only some files can't be read", () => {
+    const c = sourceConnection({ ...base, folder: folder(3, 2) });
+    expect(c.state).toBe("connected");
+    expect(c.detail).toContain("2 compressed");
+    expect(c.detail).toContain("Node 22.15");
   });
 });
 
@@ -347,14 +352,33 @@ describe("gatherDashboard", () => {
 });
 
 describe("transcriptFolder", () => {
-  it("counts readable and compressed sessions at any depth, null when missing", () => {
-    const root = join(homedir(), "tf");
+  const root = join(homedir(), "tf");
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  it("counts compressed sessions as readable only when this Node can read them", () => {
     mkdirSync(join(root, "a", "b"), { recursive: true });
-    writeFileSync(join(root, "a", "one.jsonl"), "");
-    writeFileSync(join(root, "a", "b", "two.jsonl.zst"), "");
-    utimesSync(join(root, "a", "one.jsonl"), ago(3), ago(3));
-    expect(transcriptFolder(root)).toEqual({ jsonl: 1, zst: 1, newest: ago(3).toISOString() });
-    expect(transcriptFolder(join(root, "nope"))).toBeNull();
-    rmSync(root, { recursive: true, force: true });
+    const put = (rel: string, days: number): void => {
+      writeFileSync(join(root, rel), "");
+      utimesSync(join(root, rel), ago(days), ago(days));
+    };
+    put("a/one.jsonl", 3);
+    put("a/one.jsonl.zst", 3); // the same session in both forms counts once
+    put("a/b/two.jsonl.zst", 1);
+    expect(transcriptFolder(root, true)).toEqual({ jsonl: 2, zst: 0, newest: ago(1).toISOString() });
+    expect(transcriptFolder(root, false)).toEqual({ jsonl: 1, zst: 1, newest: ago(3).toISOString() });
+    expect(transcriptFolder(join(root, "nope"), true)).toBeNull();
+  });
+
+  it("only compressed sessions: connected or vir init when readable, broken when not", () => {
+    mkdirSync(root, { recursive: true });
+    writeFileSync(join(root, "one.jsonl.zst"), "");
+    const at = (dir: string | undefined, readable: boolean) => {
+      const f = transcriptFolder(root, readable);
+      return sourceConnection({ id: "codex", dir, folder: dir ? f : null, fallback: dir ? null : f });
+    };
+    expect(at(root, true).state).toBe("connected");
+    expect(at(undefined, true)).toMatchObject({ state: "not-set-up", fix: "vir init" });
+    expect(at(root, false).state).toBe("broken");
+    expect(at(undefined, false)).toMatchObject({ state: "not-set-up", fix: null });
   });
 });

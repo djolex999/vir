@@ -56,6 +56,7 @@ import { scrub } from "./scrubber.js";
 import { summarizeProject } from "./summarizer.js";
 import { isDreamPage, projectPagePath } from "../dream/page.js";
 import { filterToolCalls } from "./toolCallFilter.js";
+import { compressedWarning } from "./transcriptFile.js";
 import { distillOneSession } from "./distillSession.js";
 import type { ParsedSession } from "./types.js";
 import { kebab, VaultWriter } from "./writer.js";
@@ -437,6 +438,11 @@ export async function runPipeline(
     );
   }
   fileLog(`scanned ${discovered.length} jsonl files`);
+  const unread = compressedWarning(cfg.codexSessionsDir);
+  if (unread !== null) {
+    if (interactive) ui.line(ui.warn(`  ${unread}`));
+    fileLog(unread);
+  }
   if (interactive) ui.blank();
 
   // ── transcript-category filter (SCAN phase, upstream of projects) ────────

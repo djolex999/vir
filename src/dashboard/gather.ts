@@ -25,6 +25,7 @@ import { isClaudeAvailable, mcpRegistration, type McpRegistration } from "../mcp
 import { classifyDaemonHealth } from "../output/json.js";
 import { projectDecision } from "../pipeline/projects.js";
 import { scrub } from "../pipeline/scrubber.js";
+import { ZST, zstdSupported } from "../pipeline/transcriptFile.js";
 import { EMBED_MODEL, probeEmbedding } from "../search/embedder.js";
 import {
   resolveEmbeddingProvider,
@@ -130,12 +131,12 @@ const conn = (
 ): Connection => ({ id, state, detail, lastActivity: null, fix: null, fixNote: null, ...rest });
 
 export interface TranscriptFolder {
-  jsonl: number;
-  zst: number;
-  newest: string | null; // newest .jsonl
+  jsonl: number; // sessions vir can read, compressed ones included when this Node can
+  zst: number; // compressed sessions this Node can't read
+  newest: string | null; // newest readable session
 }
 
-export function transcriptFolder(dir: string): TranscriptFolder | null {
+export function transcriptFolder(dir: string, zstReadable: boolean = zstdSupported): TranscriptFolder | null {
   if (!existsSync(dir)) return null;
   let jsonl = 0;
   let zst = 0;
@@ -152,8 +153,10 @@ export function transcriptFolder(dir: string): TranscriptFolder | null {
       try {
         const st = statSync(full);
         if (st.isDirectory()) walk(full);
-        else if (name.endsWith(".jsonl.zst")) zst += 1;
-        else if (name.endsWith(".jsonl")) {
+        else if (name.endsWith(`.jsonl${ZST}`) && names.includes(name.slice(0, -ZST.length))) {
+          continue; // the plain file is the same session
+        } else if (name.endsWith(`.jsonl${ZST}`) && !zstReadable) zst += 1;
+        else if (name.endsWith(".jsonl") || name.endsWith(`.jsonl${ZST}`)) {
           jsonl += 1;
           newest = Math.max(newest, st.mtimeMs);
         }
@@ -169,6 +172,8 @@ export function transcriptFolder(dir: string): TranscriptFolder | null {
 const count = (n: number, noun: string): string =>
   `${n.toLocaleString("en-US")} ${noun}${n === 1 ? "" : "s"}`;
 
+const NEEDS_NODE = "Reading those needs Node 22.15 or newer.";
+
 export function sourceConnection(i: {
   id: "claude" | "codex";
   dir: string | undefined;
@@ -182,7 +187,7 @@ export function sourceConnection(i: {
       return conn(i.id, "not-set-up", `${agent} is on this machine, but vir isn't reading its sessions.`, { fix: "vir init" });
     }
     if (i.fallback !== null && i.fallback.zst > 0) {
-      return conn(i.id, "not-set-up", `${count(i.fallback.zst, "session file")} found, all compressed. vir can't read those yet.`);
+      return conn(i.id, "not-set-up", `${count(i.fallback.zst, "session file")} found, all compressed. ${NEEDS_NODE}`);
     }
     return conn(i.id, "not-set-up", `No ${agent} sessions found on this machine.`);
   }
@@ -190,10 +195,10 @@ export function sourceConnection(i: {
   if (i.folder === null) return conn(i.id, "broken", `${dir} doesn't exist.`, { fix: "vir init" });
   const { jsonl, zst, newest } = i.folder;
   if (jsonl === 0 && zst > 0) {
-    return conn(i.id, "broken", `${count(zst, "session file")} in ${dir}, all compressed. vir can't read those yet.`);
+    return conn(i.id, "broken", `${count(zst, "session file")} in ${dir}, all compressed. ${NEEDS_NODE}`);
   }
   if (jsonl === 0) return conn(i.id, "unknown", `No sessions in ${dir} yet.`);
-  const compressed = zst > 0 ? ` Another ${zst} compressed can't be read yet.` : "";
+  const compressed = zst > 0 ? ` Another ${zst} compressed can't be read. ${NEEDS_NODE}` : "";
   return conn(i.id, "connected", `${count(jsonl, "session file")} in ${dir}.${compressed}`, { lastActivity: newest });
 }
 

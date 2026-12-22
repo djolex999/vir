@@ -1,6 +1,6 @@
-import { existsSync } from "node:fs";
 import type { FilterMode } from "../pipeline/toolCallFilter.js";
 import { filterToolCalls } from "../pipeline/toolCallFilter.js";
+import { transcriptReadable } from "../pipeline/transcriptFile.js";
 import { scrub } from "../pipeline/scrubber.js";
 import { trimTranscript } from "../pipeline/distillSession.js";
 import { noteRef } from "../pipeline/slug.js";
@@ -45,7 +45,7 @@ export function selectGroundRows(
   grounds: GroundRow[],
   opts: GroundOptions,
   isVerified: (r: DistilledRow) => boolean,
-  transcriptExists: (path: string) => boolean = existsSync,
+  transcriptExists: (path: string) => boolean = transcriptReadable,
 ): GroundSelection {
   const fresh = new Set(grounds.filter((g) => g.fresh).map((g) => g.path));
   const out: DistilledRow[] = [];

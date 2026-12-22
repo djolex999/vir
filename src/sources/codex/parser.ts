@@ -1,7 +1,7 @@
-import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { buildRawSummary, extractToolResultContent } from "../../pipeline/parser.js";
 import { renderToolResult, renderToolUse } from "../../pipeline/toolCallFilter.js";
+import { readTranscript } from "../../pipeline/transcriptFile.js";
 import type { ParsedSession } from "../../pipeline/types.js";
 import { stripCodexInjected } from "./inject.js";
 
@@ -41,7 +41,7 @@ function toolInputJson(p: Record<string, unknown>): string {
 // turn_context, token/world-state records and `compacted` (whose
 // replacement_history would double-count prose) are skipped on purpose.
 export function parseCodexSession(path: string, hash: string, projectSlug?: string): ParsedSession {
-  const lines = readFileSync(path, "utf8").split("\n").filter((l) => l.trim().length > 0);
+  const lines = readTranscript(path).toString("utf8").split("\n").filter((l) => l.trim().length > 0);
   let startedAt: string | null = null;
   let endedAt: string | null = null;
   let entrypoint: string | null = null;

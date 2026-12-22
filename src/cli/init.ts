@@ -31,6 +31,7 @@ import {
 } from "../sources/registry.js";
 import { promptProjectDecisions } from "./projectSelect.js";
 import { normalizeModelName } from "../pipeline/distiller.js";
+import { compressedWarning } from "../pipeline/transcriptFile.js";
 import { buildInitConfig, DEFAULT_SOURCE_DIRS, defaultAgents, mcpSetupFor } from "./initConfig.js";
 import { defaultNotesDir } from "./notesDir.js";
 import { codexInstallSnippet, installToClaudeCode } from "../mcp/install.js";
@@ -340,6 +341,8 @@ export async function cmdInit(): Promise<void> {
     for (const src of sources) {
       const n = scanAll([src]).length;
       ui.line(ui.dim(`  ${src.label}: ${n} session file(s)`));
+      const unread = src.id === "codex" ? compressedWarning(src.root) : null;
+      if (unread !== null) ui.line(ui.warn(`  ${unread}`));
     }
     const allFound = scanAll(sources);
     // Triage counts + the agent-transcript question. Only top-level

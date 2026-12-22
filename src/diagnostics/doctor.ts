@@ -41,6 +41,7 @@ import { CLAUDE_CLI_LIMIT_MARKER_PATH } from "../pipeline/claudeCli.js";
 import { resolvePricing } from "../cost/pricing.js";
 import { isClaudeAvailable, isInstalled } from "../mcp/install.js";
 import { gatherProjectsReport } from "../cli/projects.js";
+import { compressedWarning, transcriptFile, transcriptReadable, ZST } from "../pipeline/transcriptFile.js";
 import { StateDb } from "../state/db.js";
 import { distillFailureCheck } from "./distillFailures.js";
 import {
@@ -311,6 +312,7 @@ function countJsonl(dir: string): number {
     const full = join(dir, entry.name);
     if (entry.isDirectory()) n += countJsonl(full);
     else if (entry.isFile() && entry.name.endsWith(".jsonl")) n += 1;
+    else if (entry.name.endsWith(`.jsonl${ZST}`) && !existsSync(full.slice(0, -ZST.length))) n += 1;
   }
   return n;
 }
@@ -318,6 +320,7 @@ function countJsonl(dir: string): number {
 // One check per configured source; an unconfigured agent gets none.
 export function sessionChecks(
   cfg: Pick<Config, "claudeProjectsDir" | "codexSessionsDir">,
+  zstd?: boolean,
 ): CheckResult[] {
   const dirs: Array<[string, string | undefined]> = [
     ["Claude Code sessions", cfg.claudeProjectsDir],
@@ -326,6 +329,8 @@ export function sessionChecks(
   return dirs.flatMap(([label, dir]) => {
     if (dir === undefined) return [];
     if (!existsSync(dir)) return [fail(label, `${collapseHome(dir)} — directory not found`)];
+    const unread = dir === cfg.codexSessionsDir ? compressedWarning(dir, zstd) : null;
+    if (unread !== null) return [warn(label, unread)];
     const n = countJsonl(dir);
     return [n === 0 ? warn(label, "no sessions found yet") : ok(label, `${n} JSONL files found`)];
   });
@@ -407,7 +412,7 @@ function checkPendingProjects(cfg: Config): CheckResult {
         const days = resolveSource(sources, p).retentionDays;
         if (days !== null && (retention === null || days < retention)) retention = days;
         try {
-          const iso = statSync(p).mtime.toISOString();
+          const iso = statSync(transcriptFile(p)).mtime.toISOString();
           if (oldest === null || iso < oldest) oldest = iso;
         } catch {
           // unreadable transcript — age just stays unknown
@@ -646,7 +651,7 @@ export function checkDistillFailures(): CheckResult | null {
     let lastFailureAt: string | null = null;
     const byDay = new Map<string, number>();
     for (const r of rows) {
-      if (existsSync(r.path)) recoverable += 1;
+      if (transcriptReadable(r.path)) recoverable += 1;
       const day = (r.processed_at ?? "").slice(0, 10);
       if (day.length === 10) byDay.set(day, (byDay.get(day) ?? 0) + 1);
       if (lastFailureAt === null || r.processed_at > lastFailureAt) {
