@@ -110,11 +110,11 @@ export function buildProjectsReport(
 }
 
 // Side-effectful gather for `vir projects` and doctor: scan the transcripts
-// dir, read DB status, apply config decisions. Opens its own StateDb unless
-// one is passed in.
-export function gatherProjectsReport(cfg: Config): ProjectReportRow[] {
+// dir, read DB status, apply config decisions. Opens the state DB (creating or
+// migrating it) only when `meta` isn't passed in.
+export function gatherProjectsReport(cfg: Config, meta?: SessionMetaRow[]): ProjectReportRow[] {
   const sources = buildSources(cfg);
-  const found = scanAll(sources);
+  const found = scanAll(sources, { hash: false });
   // Partition out nested agent-internal transcripts (unless the knob says
   // include) so they annotate the table instead of counting as sessions.
   let inScope = found;
@@ -163,18 +163,20 @@ export function gatherProjectsReport(cfg: Config): ProjectReportRow[] {
       groups.push({ name, sessions: [], totalBytes: 0 });
     }
   }
-  const db = new StateDb();
-  let meta;
-  try {
-    meta = db.listSessionMeta();
-  } finally {
-    db.close();
+  let rows = meta;
+  if (rows === undefined) {
+    const db = new StateDb();
+    try {
+      rows = db.listSessionMeta();
+    } finally {
+      db.close();
+    }
   }
   const classifyId = normalizeModelName(cfg.models.classify, cfg.provider);
   const distillId = normalizeModelName(cfg.models.distill, cfg.provider);
   return buildProjectsReport(
     groups,
-    meta,
+    rows,
     cfg.projects,
     (size) =>
       estimateSessionCost(
