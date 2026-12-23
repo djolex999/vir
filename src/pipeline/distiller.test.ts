@@ -11,6 +11,7 @@ import {
   buildLessonPrompt,
   buildTitlePrompt,
   ClassifyParseError,
+  DistillFormatError,
   Distiller,
   parseClassification,
   parseLesson,
@@ -360,6 +361,32 @@ describe("unparseable classify responses are transient, not a verdict", () => {
     vi.spyOn(d, "retitle").mockResolvedValue("t");
     await expect(d.run(session, "", "")).resolves.toMatchObject({ markdown: "## Summary\nnote" });
   });
+
+  // Seen in a real vault: refusals, chat replies and tool calls saved as notes.
+  it.each([
+    ["a refusal", "I can't produce the session page from the material you've pasted."],
+    ["a chat reply", "The PR is merged. What would you like me to work on next?"],
+    ["a tool call", '<invoke_tool name="Bash">\n<parameter name="command">ls</parameter>\n</invoke_tool>'],
+    ["an empty tag", "<br>"],
+    ["prose that only mentions one", "I can write the ## Summary section if you like."],
+  ])("run() throws on %s instead of saving it as a note", async (_name, reply) => {
+    const d = new StubDistiller({ category: "pattern", topic: "t", project: "vir", confidence: 0.9, themes: [] });
+    vi.spyOn(d, "distill").mockResolvedValue(reply);
+    const retitle = vi.spyOn(d, "retitle").mockResolvedValue("t");
+    await expect(d.run(session, "", "")).rejects.toThrow(DistillFormatError);
+    // No more paid calls on a reply that is not a note.
+    expect(retitle).not.toHaveBeenCalled();
+  });
+
+  it.each(["## Summary\nnote", "# Summary\n\nnote", "Here is the page:\n\n## Summary\nnote"])(
+    "run() accepts a page with a Summary heading (%j)",
+    async (reply) => {
+      const d = new StubDistiller({ category: "pattern", topic: "t", project: "vir", confidence: 0.9, themes: [] });
+      vi.spyOn(d, "distill").mockResolvedValue(reply);
+      vi.spyOn(d, "retitle").mockResolvedValue("t");
+      await expect(d.run(session, "", "")).resolves.toMatchObject({ markdown: reply });
+    },
+  );
 
   // The model reads transcripts, so its words can carry whatever was in one.
   // They are printed, logged and written into frontmatter.
