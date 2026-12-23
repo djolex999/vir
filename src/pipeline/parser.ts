@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
+import { scrub } from "./scrubber.js";
 import { renderToolResult, renderToolUse } from "./toolCallFilter.js";
 import type { ParsedSession, TranscriptLine } from "./types.js";
 
@@ -220,8 +221,9 @@ export function buildRawSummary(opts: {
   toolCallCount: number;
   filesTouched: string[];
 }): string {
-  const userPreview = truncate(opts.userText, 4000);
-  const assistantPreview = truncate(opts.assistantText, 8000);
+  // Scrub before cutting: half a key no longer matches any scrub pattern.
+  const userPreview = truncate(scrub(opts.userText), 4000);
+  const assistantPreview = truncate(scrub(opts.assistantText), 8000);
   return [
     `# User messages\n${userPreview}`,
     `# Assistant messages\n${assistantPreview}`,
