@@ -20,7 +20,7 @@ export interface DroppedSessions {
 export function findDroppedSessions(
   rows: SessionRow[],
   cfg: Pick<Config, "filterThreshold" | "workflowTranscripts">,
-  db: Pick<StateDb, "liveCopyOf">,
+  db: Pick<StateDb, "hasSettledCopy">,
   sources: SessionSource[],
 ): DroppedSessions {
   const found: Array<{ row: SessionRow; mtime: number }> = [];
@@ -30,8 +30,8 @@ export function findDroppedSessions(
       gone += 1;
       continue;
     }
-    // Another copy of the session already serves a note.
-    if (db.liveCopyOf(row.path) !== null) continue;
+    // Another copy of the session already has a note or a verdict.
+    if (db.hasSettledCopy(row.path)) continue;
     try {
       // Changed since it was dropped: vir run reads the new version itself.
       const hash = createHash("sha256").update(readTranscript(row.path)).digest("hex");

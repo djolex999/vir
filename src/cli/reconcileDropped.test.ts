@@ -3,7 +3,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Config } from "../config.js";
+import Database from "better-sqlite3";
+import { STATE_PATH, type Config } from "../config.js";
 import { StateDb } from "../state/db.js";
 import { SubscriptionLimitError } from "../pipeline/subscription.js";
 import { runReconcile } from "./reconcile.js";
@@ -144,6 +145,48 @@ describe("vir reconcile --not-kept", () => {
   it("distills a session stored in two folders once", async () => {
     dropped(transcript(1));
     dropped(transcript(1, { project: "copy" }));
+    await runReconcile(cfg, { yes: true, notKept: true });
+    expect(spies.distill).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not offer a second copy after the first got a verdict", async () => {
+    spies.distill.mockResolvedValue({ notKept: "only a merge" });
+    dropped(transcript(1));
+    dropped(transcript(1, { project: "copy" }));
+    await runReconcile(cfg, { yes: true, notKept: true });
+    await runReconcile(cfg, { yes: true, notKept: true });
+    expect(spies.distill).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a second copy alone when the first failed: vir reconcile retries that one", async () => {
+    spies.distill.mockRejectedValue(new Error("boom"));
+    dropped(transcript(1));
+    dropped(transcript(1, { project: "copy" }));
+    await runReconcile(cfg, { yes: true, notKept: true });
+    await runReconcile(cfg, { yes: true, notKept: true });
+    expect(spies.distill).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["rejected_at", "pruned_at"])("does not bring back a note through another copy (%s)", async (column) => {
+    const noted = transcript(1);
+    withDb((db) =>
+      db.record({
+        path: noted, hash: sha(noted), skipped: false, notePaths: [], content: "note",
+        category: "pattern", topic: "t", project: "demo", confidence: 0.6,
+      }),
+    );
+    const raw = new Database(STATE_PATH);
+    raw.prepare(`UPDATE sessions SET ${column} = '2026-12-01' WHERE path = ?`).run(noted);
+    raw.close();
+    dropped(transcript(1, { project: "copy" }));
+    await runReconcile(cfg, { yes: true, notKept: true });
+    expect(spies.distill).not.toHaveBeenCalled();
+  });
+
+  it("still retries a copy when the other one sits in an excluded project", async () => {
+    const old = transcript(1, { project: "old" });
+    withDb((db) => db.record({ path: old, hash: sha(old), skipped: true, notePaths: [], skipReason: "project-excluded" }));
+    dropped(transcript(1));
     await runReconcile(cfg, { yes: true, notKept: true });
     expect(spies.distill).toHaveBeenCalledTimes(1);
   });
