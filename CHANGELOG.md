@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **A model reply that isn't a note is no longer saved as one.** When the model refused, chatted back or returned a tool call instead of a page, vir saved that text to your vault. It now counts as a failed distill: it is retried up to 3 times and never written. This applies to sessions, articles and PDFs.
+
 ## 0.45.0 — 2026-12-23
 
 **`vir reconcile --not-kept` recovers sessions that older versions threw away.**

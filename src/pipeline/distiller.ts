@@ -489,6 +489,21 @@ export class ClassifyParseError extends Error {
   }
 }
 
+// The distill reply was not a note: a refusal, a chat reply, a tool call. The
+// prompt asks for a page starting with "## Summary", so a reply without that
+// heading must not be saved. Thrown for the same reason as ClassifyParseError:
+// it is retried a bounded number of times, never recorded as a verdict.
+export class DistillFormatError extends Error {
+  constructor(source: string) {
+    super(`distill reply for ${source} is not a note (no Summary heading) — retryable`);
+    this.name = "DistillFormatError";
+  }
+}
+
+export function assertNotePage(markdown: string, source: string): void {
+  if (!/^#{1,3}[ \t]+Summary\b/m.test(markdown)) throw new DistillFormatError(source);
+}
+
 // Sessions below this on classify's 0-3 value scale get no note.
 const MIN_NOTE_VALUE = 2;
 
@@ -846,6 +861,7 @@ export class Distiller {
     // input. The chosen model flows into callLLM and lands in cost.log.
     const model = this.modelFor(cls, estimateTokens(scrubbedContent));
     const md = await this.distill(session, scrubbedContent, cls, model);
+    assertNotePage(md, session.sessionId);
     const topic = await this.titleFor(session, md, cls);
     const titled = { ...cls, topic };
     const lesson = await this.lessonFor(session, md, titled);

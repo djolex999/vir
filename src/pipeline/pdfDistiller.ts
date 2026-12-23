@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 import type { Config } from "../config.js";
 import {
+  assertNotePage,
   callLLM,
   maybeAnthropicClient,
   normalizeModelName,
@@ -77,6 +78,7 @@ export async function distillPdf(
     )
   ).trim();
   if (markdown.length === 0) return null;
+  assertNotePage(markdown, parsed.filePath);
 
   return { classification, markdown };
 }
