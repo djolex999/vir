@@ -13,7 +13,7 @@ import { runPipeline } from "./run.js";
 // rows, and never touches stdin.
 
 const spies = vi.hoisted(() => ({
-  distill: vi.fn(async () => null),
+  distill: vi.fn(async () => ({ notKept: "nothing durable" })),
   record: vi.fn(),
   probe: vi.fn(async () => {}),
   notify: vi.fn(),
@@ -174,7 +174,7 @@ describe("runPipeline — project filtering at the scan phase", () => {
       onlyProjects: ["demo"],
     });
     expect(spies.distill).toHaveBeenCalledTimes(1);
-    expect(spies.record.mock.calls.every((c) => !(c[0] as { skipReason?: string }).skipReason)).toBe(true);
+    expect(spies.record.mock.calls.every((c) => (c[0] as { path: string }).path.includes("demo/"))).toBe(true);
   });
 
   it("excluding a project never overwrites its already-distilled rows — notes stay retrievable", async () => {

@@ -10,7 +10,7 @@ import { runPipeline } from "./run.js";
 // structural detection missed (future layout change), still pre-distill.
 
 const spies = vi.hoisted(() => ({
-  distill: vi.fn(async () => null),
+  distill: vi.fn(async () => ({ notKept: "nothing durable" })),
   record: vi.fn(),
   probe: vi.fn(async () => {}),
   getByPath: vi.fn((..._args: unknown[]): unknown => undefined),

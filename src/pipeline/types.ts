@@ -72,6 +72,10 @@ export interface Classification {
   // verdict — and the two deserve opposite treatment: one is transient and
   // must stay retryable, the other is an answer.
   unparsed?: true;
+
+  // Set only when the model judged that the session holds nothing worth a
+  // note: its reason. `confidence` never decides this.
+  notKept?: string;
 }
 
 export interface DistilledNote {
@@ -80,4 +84,9 @@ export interface DistilledNote {
   // One-line rule for CLAUDE.md, gotchas only. Null when not asked for, when
   // the call failed, or on notes distilled before it existed.
   lesson?: string | null;
+}
+
+// The distiller's other answer: the session holds nothing worth a note, and why.
+export interface NotKept {
+  notKept: string;
 }

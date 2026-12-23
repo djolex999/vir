@@ -125,7 +125,7 @@ async function classifyStage(home: string): Promise<void> {
     const cls = await distiller.classify(parsed, scrubbedSummary);
     const distillTokens = Math.ceil(scrubbedContent.length / 4);
     const model = normalizeModelName(resolveModelShorthand(selectDistillModel(cls, distillTokens, cfg.models)), cfg.provider);
-    const skipped = cls.unparsed ? "classify-unparsed" : cls.confidence <= 0.6 ? `low-confidence ${cls.confidence}` : null;
+    const skipped = cls.unparsed ? "classify-unparsed" : cls.notKept !== undefined ? `not-kept: ${cls.notKept}` : null;
     out.push({ idx: s.idx, path: s.path, sessionId: parsed.sessionId, classification: cls, distillTokens, model, skipped });
     process.stdout.write(`classified #${s.idx} ${cls.category}/${cls.topic} conf=${cls.confidence} → ${model}${skipped ? ` (${skipped})` : ""}\n`);
   }

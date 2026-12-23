@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
+import { scrub } from "./scrubber.js";
 import { renderToolResult, renderToolUse } from "./toolCallFilter.js";
 import type { ParsedSession, TranscriptLine } from "./types.js";
 
@@ -220,8 +221,9 @@ export function buildRawSummary(opts: {
   toolCallCount: number;
   filesTouched: string[];
 }): string {
-  const userPreview = truncate(opts.userText, 4000);
-  const assistantPreview = truncate(opts.assistantText, 8000);
+  // Scrub before cutting: half a key no longer matches any scrub pattern.
+  const userPreview = truncate(scrub(opts.userText), 4000);
+  const assistantPreview = truncate(scrub(opts.assistantText), 8000);
   return [
     `# User messages\n${userPreview}`,
     `# Assistant messages\n${assistantPreview}`,
@@ -230,7 +232,10 @@ export function buildRawSummary(opts: {
   ].join("\n\n");
 }
 
+// Keeps both ends: how a session turned out is at the end, and classify judged
+// long sessions on their opening alone when only the start was kept.
 function truncate(s: string, n: number): string {
   if (s.length <= n) return s;
-  return s.slice(0, n) + `\n…[truncated ${s.length - n} chars]`;
+  const head = Math.floor(n / 2);
+  return `${s.slice(0, head)}\n…[${s.length - n} chars cut]…\n${s.slice(s.length - (n - head))}`;
 }

@@ -3,7 +3,7 @@ import type { SessionRow, StateDb } from "../state/db.js";
 import { scoreSession } from "./filter.js";
 import { scrub } from "./scrubber.js";
 import { filterToolCalls } from "./toolCallFilter.js";
-import type { DistilledNote, ParsedSession } from "./types.js";
+import type { DistilledNote, NotKept, ParsedSession } from "./types.js";
 import { sessionSuffix } from "./slug.js";
 
 // The part of distilling one session that `vir run` and `vir reconcile`
@@ -37,7 +37,7 @@ export function trimTranscript(text: string): string | null {
 export type DistillOutcome =
   | { kind: "filtered"; keptNote: boolean }
   | { kind: "deferred" }
-  | { kind: "low-confidence"; keptNote: boolean }
+  | { kind: "not-kept"; keptNote: boolean; reason: string }
   | { kind: "distilled"; note: DistilledNote; written: string[] };
 
 export interface DistillDeps {
@@ -48,7 +48,7 @@ export interface DistillDeps {
       parsed: ParsedSession,
       scrubbedSummary: string,
       scrubbedContent: string,
-    ): Promise<DistilledNote | null>;
+    ): Promise<DistilledNote | NotKept>;
   };
   writer: {
     write(parsed: ParsedSession, note: DistilledNote): Promise<string[]>;
@@ -62,7 +62,7 @@ export interface DistillDeps {
 }
 
 // A row that holds a note, served or hidden only by a failed re-distill's
-// error. A filter or low-confidence skip of new bytes must keep that note:
+// error. A filter or not-kept skip of new bytes must keep that note:
 // keepNote records the bytes as seen and serves the note again, where a plain
 // skipped=1 record would hide it from every DB-backed reader.
 function holdsNote(row: SessionRow | undefined): boolean {
@@ -77,6 +77,7 @@ function holdsNote(row: SessionRow | undefined): boolean {
 function skip(
   db: StateDb,
   target: { path: string; hash: string },
+  notKept?: string,
 ): boolean {
   if (holdsNote(db.getByPath(target.path))) {
     db.keepNote(target.path, target.hash);
@@ -87,6 +88,7 @@ function skip(
     hash: target.hash,
     skipped: true,
     notePaths: [],
+    ...(notKept !== undefined ? { skipReason: "not-kept" as const, skipDetail: notKept } : {}),
   });
   return false;
 }
@@ -131,8 +133,8 @@ export async function distillOneSession(
   }
 
   const note = await deps.distiller.run(parsed, scrubbedSummary, scrubbedContent);
-  if (!note) {
-    return { kind: "low-confidence", keptNote: skip(db, target) };
+  if ("notKept" in note) {
+    return { kind: "not-kept", keptNote: skip(db, target, note.notKept), reason: note.notKept };
   }
 
   const written = await deps.writer.write(parsed, note);

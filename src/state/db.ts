@@ -24,6 +24,7 @@ export interface SessionRow {
   started_at: string | null;
   attempts: number;
   skip_reason: string | null;
+  skip_detail?: string | null;
   entrypoint: string | null;
   // Added by later migrations: absent on a pre-migration DB read without
   // migrating (the read-only MCP path), so optional here.
@@ -42,8 +43,9 @@ export interface SessionRow {
 }
 
 // Why a session was skipped without ever reaching a paid call. Heuristic-
-// filter and low-confidence skips keep a NULL reason (their skip is final
-// for that hash, so they stay "processed") — unlike these gated reasons,
+// filter skips keep a NULL reason, and "not-kept" is the classifier's verdict
+// after a paid call (its reason is in skip_detail). Both are final for that
+// hash, so they stay "processed" — unlike the gated reasons,
 // which must re-enter the pipeline when the config decision changes:
 // project-* when the project decision flips, *-transcript when the
 // workflowTranscripts knob flips to "include".
@@ -52,7 +54,8 @@ export type SkipReason =
   | "project-pending"
   | "workflow-transcript"
   | "sidechain-transcript"
-  | "agent-transcript";
+  | "agent-transcript"
+  | "not-kept";
 
 const GATED_SKIP_REASONS: ReadonlySet<string> = new Set([
   "project-excluded",
@@ -301,6 +304,11 @@ const ADDED_COLUMNS: Array<{ name: string; ddl: string }> = [
   {
     name: "skip_reason",
     ddl: "ALTER TABLE sessions ADD COLUMN skip_reason TEXT",
+  },
+  {
+    // Why the classifier said a "not-kept" session holds nothing worth a note.
+    name: "skip_detail",
+    ddl: "ALTER TABLE sessions ADD COLUMN skip_detail TEXT",
   },
   {
     // Prune state. Deliberately NOT a skip_reason: `skipped` means "never
@@ -1059,6 +1067,17 @@ export class StateDb {
     return out;
   }
 
+  // Keep-or-drop verdicts since a date (ISO), for doctor's keep-rate line.
+  countKeepVerdicts(since: string): { kept: number; notKept: number } {
+    return this.db
+      .prepare(
+        `SELECT COUNT(CASE WHEN skipped = 0 AND error IS NULL AND content <> '' THEN 1 END) AS kept,
+                COUNT(CASE WHEN skip_reason = 'not-kept' THEN 1 END) AS notKept
+         FROM sessions WHERE processed_at >= ?`,
+      )
+      .get(since) as { kept: number; notKept: number };
+  }
+
   // Rows the reconcile flow looks for: sessions that the pipeline thought it
   // had distilled (`skipped = 0`) but that ended up with no content — the
   // pre-0.7.2 silent shape (`content = ''`) and the errored shape
@@ -1185,6 +1204,7 @@ export class StateDb {
     confidence?: number | null;
     startedAt?: string | null;
     skipReason?: SkipReason | null;
+    skipDetail?: string | null;
     entrypoint?: string | null;
     lesson?: string | null;
   }): void {
@@ -1200,9 +1220,9 @@ export class StateDb {
         `INSERT INTO sessions (
            path, hash, processed_at, skipped, note_paths, error,
            content, category, topic, project, confidence, started_at,
-           skip_reason, entrypoint, lesson
+           skip_reason, skip_detail, entrypoint, lesson
          )
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(path) DO UPDATE SET
            hash = excluded.hash,
            processed_at = excluded.processed_at,
@@ -1210,6 +1230,7 @@ export class StateDb {
            note_paths = excluded.note_paths,
            error = excluded.error,
            skip_reason = excluded.skip_reason,
+           skip_detail = excluded.skip_detail,
            entrypoint = COALESCE(excluded.entrypoint, sessions.entrypoint),
            lesson = CASE WHEN excluded.content IS NOT NULL
                          THEN excluded.lesson ELSE sessions.lesson END,
@@ -1235,6 +1256,7 @@ export class StateDb {
         opts.confidence ?? null,
         opts.startedAt ?? null,
         opts.skipReason ?? null,
+        opts.skipDetail ?? null,
         opts.entrypoint ?? null,
         opts.lesson ?? null,
       );

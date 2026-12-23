@@ -112,7 +112,7 @@ export interface RunSummary {
   alreadyProcessed: number;
   skippedByFilter: number;
   distilled: number;
-  lowConfidence: number;
+  notKept: number;
   errored: number;
   // Sessions skipped by the project filter, before any paid call.
   projectExcluded: number;
@@ -213,7 +213,7 @@ export async function runPipeline(
     alreadyProcessed: 0,
     skippedByFilter: 0,
     distilled: 0,
-    lowConfidence: 0,
+    notKept: 0,
     errored: 0,
     projectExcluded: 0,
     projectPending: 0,
@@ -683,7 +683,7 @@ export async function runPipeline(
   // cost.log data (output medians ran ~335 classify / ~4500 distill; code/JSON
   // transcripts tokenize denser than the chars/4 house heuristic, ~chars/3), so
   // the estimate lands in the right ballpark instead of ~5x low. Still rough —
-  // deep sessions vary, and low-confidence drops aren't knowable without the LLM.
+  // deep sessions vary, and not-kept drops aren't knowable without the LLM.
   if (opts.dryRun) {
     const classifyModel = classifyModelId;
     const distillModel = distillModelId;
@@ -1046,11 +1046,11 @@ export async function runPipeline(
         summary.capDeferred += 1;
         continue;
       }
-      if (outcome.kind === "low-confidence") {
-        summary.lowConfidence += 1;
-        if (outcome.keptNote) {
-          fileLog(`low confidence, kept existing note: ${found.path}`);
-        }
+      if (outcome.kind === "not-kept") {
+        summary.notKept += 1;
+        fileLog(
+          `no new note for ${sessionSuffix(parsed.sessionId)}${outcome.keptNote ? " (existing note stays)" : ""}: ${outcome.reason}`,
+        );
         continue;
       }
 
@@ -1206,7 +1206,7 @@ export async function runPipeline(
   await runEmbeddingSweep(cfg, db, writer, fileLog, interactive);
 
   fileLog(
-    `vir run done — scanned=${summary.scanned} new=${summary.scanned - summary.alreadyProcessed} distilled=${summary.distilled} skipped=${summary.skippedByFilter} lowConf=${summary.lowConfidence} errored=${summary.errored} projectExcluded=${summary.projectExcluded} projectPending=${summary.projectPending} flagSkipped=${summary.flagSkipped} workflowSkipped=${summary.workflowSkipped} sidechainSkipped=${summary.sidechainSkipped} agentSkipped=${summary.agentSkipped} articles=${summary.articlesDistilled} pdfs=${summary.pdfsDistilled}`,
+    `vir run done — scanned=${summary.scanned} new=${summary.scanned - summary.alreadyProcessed} distilled=${summary.distilled} skipped=${summary.skippedByFilter} notKept=${summary.notKept} errored=${summary.errored} projectExcluded=${summary.projectExcluded} projectPending=${summary.projectPending} flagSkipped=${summary.flagSkipped} workflowSkipped=${summary.workflowSkipped} sidechainSkipped=${summary.sidechainSkipped} agentSkipped=${summary.agentSkipped} articles=${summary.articlesDistilled} pdfs=${summary.pdfsDistilled}`,
   );
 
   if (interactive) {

@@ -7,7 +7,7 @@ import { runPipeline } from "./run.js";
 // copy would be a duplicate note in search and `vir dream`, and a paid call.
 
 const spies = vi.hoisted(() => ({
-  distill: vi.fn(async () => null),
+  distill: vi.fn(async () => ({ notKept: "nothing durable" })),
   record: vi.fn(),
   probe: vi.fn(async () => {}),
   notify: vi.fn(),

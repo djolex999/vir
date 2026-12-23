@@ -298,6 +298,35 @@ describe("shared helpers for other session sources", () => {
     expect(s).toBe("# User messages\nu\n\n# Assistant messages\na\n\n# Tool calls: 2\n\n# Files touched (1):\nsrc/x.ts");
   });
 
+  it("keeps the start and the end of long text, so classify sees how it turned out", async () => {
+    const { buildRawSummary } = await import("./parser.js");
+    const long = (tag: string) => `${tag}-START ${"x".repeat(50_000)} ${tag}-END`;
+    const s = buildRawSummary({ userText: long("U"), assistantText: long("A"), toolCallCount: 0, filesTouched: [] });
+    for (const mark of ["U-START", "U-END", "A-START", "A-END"]) expect(s).toContain(mark);
+    expect(s).toMatch(/\[\d+ chars cut\]/);
+    expect(s.length).toBeLessThan(12_300);
+  });
+
+  it.each([
+    ["an API key", "sk-ant-api03-" + "Ab1".repeat(30)],
+    ["a private key", "-----BEGIN PRIVATE KEY-----\n" + "MIIEabc123\n".repeat(60) + "-----END PRIVATE KEY-----"],
+  ])("never leaves half of %s at a cut", async (_label, secret) => {
+    const { buildRawSummary } = await import("./parser.js");
+    const { scrub } = await import("./scrubber.js");
+    const body = secret.slice(30, 60);
+    // Slide the secret across both cuts (after the first 4000 and before the
+    // last 4000 characters of the assistant text).
+    for (let shift = 0; shift <= secret.length; shift += Math.ceil(secret.length / 12)) {
+      for (const text of [
+        "x ".repeat(2000).slice(shift) + secret + " y".repeat(20_000),
+        "x ".repeat(20_000) + secret + " y".repeat(2000).slice(shift),
+      ]) {
+        const s = scrub(buildRawSummary({ userText: text, assistantText: text, toolCallCount: 0, filesTouched: [] }));
+        expect(s).not.toContain(body.slice(0, 10));
+      }
+    }
+  });
+
   it("exports extractToolResultContent, rendering non-text parts as [type]", async () => {
     const { extractToolResultContent } = await import("./parser.js");
     expect(extractToolResultContent([{ type: "text", text: "hi" }, { type: "input_image" }])).toBe("hi\n[input_image]");

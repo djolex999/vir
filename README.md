@@ -189,8 +189,10 @@ worse results, not better."_ Fair. Vir addresses it in layers:
   are a visible state, never a silent default.
 - **Confidence scores on every note**, written into the frontmatter
   (`confidence: 0.xx`). A cheap heuristic pre-filter drops low-signal sessions
-  before any LLM call; classification then scores what survives, and anything
-  at or below `0.6` is dropped before the more expensive distill step.
+  before any LLM call; classification then rates how much each session is worth
+  remembering (0 to 3), and 0 or 1 is dropped before the more expensive distill
+  step. The reason is written to `~/.vir/daemon.log`, and `vir doctor` shows how
+  often it happens.
 - **Opt-in `CLAUDE.md` sync.** Nothing vir generates touches your prompt
   context automatically. `vir sync-claude` shows a diff and waits for your
   confirmation. You decide what reaches Claude. Notes that `vir audit` or

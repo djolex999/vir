@@ -8,7 +8,7 @@ import { runPipeline } from "./run.js";
 // arrives every time, forever, for notes the user deliberately removed.
 
 const spies = vi.hoisted(() => ({
-  distill: vi.fn(async () => null),
+  distill: vi.fn(async () => ({ notKept: "nothing durable" })),
   record: vi.fn(),
   probe: vi.fn(async () => {}),
   notify: vi.fn(),

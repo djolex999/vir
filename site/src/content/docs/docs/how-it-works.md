@@ -84,7 +84,7 @@ The generation queue had been producing blank posts for two days …
 - **`topic`** is the title, chosen by the classifier after the single most durable lesson in the session — that's what makes retrieval rank a pointed note above a diary.
 - **The body opens for two readers.** The first summary sentence says what the session was, for you skimming it a month later; the second states the single most important thing it established, with the file, number or constraint that carries it, for the session that retrieves it. That order came out of a blind test on real transcripts: a human preferred the orienting opener 14 to 1, a model reader preferred specifics-first 14 to 0, and the prompt that asks for both was the only one neither rejected. One grader and fifteen transcripts — a measurement, not a proof. Decisions in the lessons say what was chosen and what it was chosen over.
 - **`category`** is one of four: `pattern`, `gotcha`, `decision`, `tool`. It's also the folder the note lives in.
-- **`confidence`** is the classifier's score. The Obsidian plugin renders low-confidence notes dimmer.
+- **`confidence`** is how sure the classifier is of the topic and category. The Obsidian plugin renders low-confidence notes dimmer.
 - **`session_id` + `date`** are provenance: every claim traces back to the exact session that produced it.
 - **`## Related`** is built from embedding neighbors, never from the model's guesses. On a real vault, 1 in 2,261 model-suggested links resolved; neighbor links resolve by construction.
 - **`aliases`** lets a bare `[[kebab-topic]]` reference resolve in Obsidian even though the filename carries a hash suffix.

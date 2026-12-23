@@ -14,7 +14,7 @@ import { runPipeline } from "./run.js";
 // attempt-counter increments).
 
 const spies = vi.hoisted(() => ({
-  distill: vi.fn(async () => null),
+  distill: vi.fn(async () => ({ notKept: "nothing durable" })),
   probe: vi.fn(async () => {}),
   recordError: vi.fn(),
 }));
