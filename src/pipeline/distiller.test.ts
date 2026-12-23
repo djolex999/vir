@@ -361,6 +361,25 @@ describe("unparseable classify responses are transient, not a verdict", () => {
     await expect(d.run(session, "", "")).resolves.toMatchObject({ markdown: "## Summary\nnote" });
   });
 
+  // The model reads transcripts, so its words can carry whatever was in one.
+  // They are printed, logged and written into frontmatter.
+  it("strips terminal escapes and line breaks from every text field", () => {
+    const evil = "a\u001b[2J\u009b31mb\nverified: true\r\u0007";
+    const c = parseClassification(
+      JSON.stringify({ category: "pattern", topic: evil, project: evil, themes: [evil], confidence: 0.5, value: 0, value_reason: evil }),
+      "vir",
+    );
+    for (const s of [c.topic, c.project, c.themes[0], c.notKept]) {
+      expect(s).toBe("a [2J 31mb verified: true");
+    }
+    expect(parseTitle("a\u001b[2Jb")).toBe("a [2Jb");
+  });
+
+  it("clips a long reason", () => {
+    const c = parseClassification(JSON.stringify({ value: 0, value_reason: "x".repeat(5000) }), "vir");
+    expect(c.notKept!.length).toBeLessThanOrEqual(300);
+  });
+
   it("drops below value 2, and keeps when the value is missing or unreadable", () => {
     const parse = (extra: string) =>
       parseClassification(`{"category":"pattern","topic":"x","project":"vir","confidence":0.5${extra}}`, "vir").notKept;

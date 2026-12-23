@@ -15,6 +15,8 @@ import { filterToolCalls } from "../pipeline/toolCallFilter.js";
 import { transcriptReadable } from "../pipeline/transcriptFile.js";
 import { VaultWriter } from "../pipeline/writer.js";
 import { distillOneSession } from "../pipeline/distillSession.js";
+import { CLAUDE_CLI_SESSION_CAP } from "../pipeline/run.js";
+import { findDroppedSessions } from "./reconcileDropped.js";
 import {
   deriveSessionId,
   MAX_DISTILL_ATTEMPTS,
@@ -31,7 +33,15 @@ export interface ReconcileOptions {
   yes?: boolean;
   // Include retry-exhausted sessions (attempts >= MAX_DISTILL_ATTEMPTS).
   force?: boolean;
+  // Instead of failed sessions, retry the ones the classifier dropped before
+  // 0.44.2 without recording why.
+  notKept?: boolean;
+  // Most sessions to retry in one go (notKept only).
+  limit?: number;
 }
+
+// Same batch size as one vir run on a subscription provider.
+export const DEFAULT_NOT_KEPT_LIMIT = CLAUDE_CLI_SESSION_CAP;
 
 // Cost-estimate constants must stay in sync with run.ts's dry-run estimator —
 // transcripts tokenize denser than the chars/4 house heuristic, ~chars/3, and
@@ -209,11 +219,11 @@ export function summarizeReconcileTargets(
   return { rows, totalCost, collateralCount };
 }
 
-async function confirmReconcile(targetCount: number, totalCost: number): Promise<boolean> {
+async function confirmReconcile(targetCount: number, cost: string): Promise<boolean> {
   ui.box(
     [
       `${ui.text(String(targetCount))} ${ui.dim("sessions to retry")}`,
-      `${ui.dim("estimated:")} ${ui.warn(ui.formatUsd(totalCost))}`,
+      `${ui.dim("estimated:")} ${ui.warn(cost)}`,
     ],
     { title: "reconcile cost estimate" },
   );
@@ -249,15 +259,14 @@ export async function runReconcile(
     ui.header(opts.dryRun ? "reconcile  --dry-run" : "reconcile");
     ui.blank();
 
-    const candidates = selectReconcileTargets(
-      db.listReconcileTargets(),
-      opts.force === true,
-    );
+    const candidates = opts.notKept
+      ? db.listSkippedWithoutReason()
+      : selectReconcileTargets(db.listReconcileTargets(), opts.force === true);
     // Same filters as `vir run`. A gated row leaves the retry list with its
     // skip reason (it re-enters if the config changes); one that still holds
     // an earlier good note keeps it, since excluding never touches notes.
     const sources = buildSources(cfg);
-    const targets: SessionRow[] = [];
+    let targets: SessionRow[] = [];
     const gatedBy = new Map<SkipReason, number>();
     for (const t of candidates) {
       const gate = transcriptReadable(t.path) ? reconcileGate(t, cfg, sources) : null;
@@ -290,10 +299,23 @@ export async function runReconcile(
         ),
       );
     }
+    let laterCount = 0;
+    if (opts.notKept) {
+      const dropped = findDroppedSessions(targets, cfg, db, sources);
+      targets = dropped.sessions.slice(0, opts.limit ?? DEFAULT_NOT_KEPT_LIMIT);
+      laterCount = dropped.sessions.length - targets.length;
+      if (dropped.gone > 0) {
+        ui.line(ui.dim(`  ${dropped.gone} skipped session(s) can't be checked — transcript gone`));
+      }
+    }
     if (targets.length === 0) {
       ui.row(
         ui.success(ui.CHECK),
-        ui.text("nothing to reconcile — every session has content"),
+        ui.text(
+          opts.notKept
+            ? "nothing to retry — no session was dropped without a reason"
+            : "nothing to reconcile — every session has content",
+        ),
       );
       return;
     }
@@ -325,8 +347,11 @@ export async function runReconcile(
       const est = r.missing
         ? "transcript gone"
         : `est ${reconcileCostLabel(cfg.provider, r.estimatedCost)}`;
+      const project = opts.notKept
+        ? `  ${ui.dim(resolveSource(sources, r.path).projectName(r.path))}`
+        : "";
       ui.line(
-        `  ${ui.dim(ui.BULLET)} ${marker} ${ui.text(id.padEnd(10))}  ${ui.dim(est)}`,
+        `  ${ui.dim(ui.BULLET)} ${marker} ${ui.text(id.padEnd(10))}  ${ui.dim(est)}${project}`,
       );
     }
     const missingCount = rows.filter((r) => r.missing).length;
@@ -342,24 +367,30 @@ export async function runReconcile(
         value: reconcileCostLabel(cfg.provider, totalCost),
         color: ui.warn,
       },
-      "false-cost collateral": {
-        value: collateralCount,
-        color: collateralCount > 0 ? ui.warn : ui.dim,
-      },
+      ...(opts.notKept
+        ? { "left for next time": { value: laterCount, color: ui.dim } }
+        : {
+            "false-cost collateral": {
+              value: collateralCount,
+              color: collateralCount > 0 ? ui.warn : ui.dim,
+            },
+          }),
     });
     ui.divider();
 
     if (opts.dryRun) {
       ui.line(
         ui.dim(
-          "  dry run — nothing retried. Collateral count = sessions we paid for but got no content from.",
+          opts.notKept
+            ? "  dry run — nothing retried."
+            : "  dry run — nothing retried. Collateral count = sessions we paid for but got no content from.",
         ),
       );
       return;
     }
 
     if (opts.yes !== true) {
-      const proceed = await confirmReconcile(rows.length, totalCost);
+      const proceed = await confirmReconcile(rows.length, reconcileCostLabel(cfg.provider, totalCost));
       if (!proceed) {
         ui.line(ui.dim("aborted"));
         return;
@@ -371,6 +402,7 @@ export async function runReconcile(
     let recovered = 0;
     let stillFailed = 0;
     let missingFile = 0;
+    let notKept = 0;
 
     for (const t of targets) {
       if (!transcriptReadable(t.path)) {
@@ -405,6 +437,10 @@ export async function runReconcile(
           // Filtered or not worth a note. A row with a last good note keeps it
           // (served again); one without is recorded skipped so a future pass
           // doesn't keep retrying it.
+          if (outcome.kind === "not-kept" && !outcome.keptNote) {
+            notKept += 1;
+            ui.line(ui.dim(`  ${ui.BULLET} not worth a note: ${outcome.reason}`));
+          }
           if (outcome.kind !== "deferred" && outcome.keptNote) {
             recovered += 1;
             ui.row(
@@ -454,6 +490,7 @@ export async function runReconcile(
     ui.divider();
     ui.summary({
       recovered: { value: recovered, color: ui.success },
+      ...(notKept > 0 ? { "not worth a note": { value: notKept, color: ui.dim } } : {}),
       "still failed": {
         value: stillFailed,
         color: stillFailed > 0 ? ui.errorColor : ui.dim,

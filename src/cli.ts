@@ -36,7 +36,7 @@ import { runMcpServer } from "./mcp/server.js";
 import { runReview, type ReviewCliOptions } from "./cli/review.js";
 import { runReviewJson, type ReviewJsonOptions } from "./cli/reviewJson.js";
 import { runAction } from "./cli/runAction.js";
-import { runReconcile } from "./cli/reconcile.js";
+import { DEFAULT_NOT_KEPT_LIMIT, runReconcile } from "./cli/reconcile.js";
 import {
   installToClaudeCode,
   installToCodex,
@@ -1087,14 +1087,25 @@ program
     "--force",
     "Also retry retry-exhausted sessions (3+ consecutive failed distills)",
   )
+  .option(
+    "--not-kept",
+    "Instead, retry sessions dropped before 0.44.2 without a recorded reason, oldest first",
+  )
+  .option("--limit <n>", `With --not-kept: most sessions per run (default ${DEFAULT_NOT_KEPT_LIMIT})`)
   .action(
     runAction(
-      async (opts: { dryRun?: boolean; yes?: boolean; force?: boolean }) => {
+      async (opts: { dryRun?: boolean; yes?: boolean; force?: boolean; notKept?: boolean; limit?: string }) => {
+        const limit = opts.limit === undefined ? undefined : Number(opts.limit);
+        if (limit !== undefined && (!opts.notKept || !Number.isInteger(limit) || limit < 1)) {
+          throw new Error("--limit takes a whole number of 1 or more, and only works with --not-kept");
+        }
         const cfg = loadConfig();
         await runReconcile(cfg, {
           dryRun: opts.dryRun,
           yes: opts.yes,
           force: opts.force,
+          notKept: opts.notKept,
+          limit,
         });
       },
     ),

@@ -610,7 +610,7 @@ const MAX_TITLE_CHARS = 80;
 
 export function parseTitle(text: string): string | null {
   const first = text.trim().split("\n")[0] ?? "";
-  const title = first
+  const title = oneLine(first)
     .replace(/^#+\s*/, "")
     .replace(/^title:\s*/i, "")
     .replace(/^["'`]+|["'`]+$/g, "")
@@ -929,6 +929,14 @@ export async function withRateLimitRetry<T>(fn: () => Promise<T>): Promise<T> {
   return await fn();
 }
 
+// Model text is untrusted: it is built from transcripts, and it gets printed,
+// logged and written into frontmatter. One line, no control characters.
+function oneLine(s: string): string {
+  return s.replace(/[\s\p{Cc}]+/gu, " ").trim();
+}
+
+const MAX_REASON_CHARS = 300;
+
 // Coerce the raw `themes` field into a clean string[]: keep only strings, trim,
 // drop empties. Anything non-array (absent, string, object) yields [] — themes
 // is a best-effort diagnostic signal, never worth failing a parse over.
@@ -936,7 +944,7 @@ function parseThemes(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
   return raw
     .filter((t): t is string => typeof t === "string")
-    .map((t) => t.trim())
+    .map(oneLine)
     .filter((t) => t.length > 0);
 }
 
@@ -973,12 +981,12 @@ export function parseClassification(
     ? (rawCat as Category)
     : "pattern";
   const topic =
-    typeof obj.topic === "string" && obj.topic.trim().length > 0
-      ? obj.topic.trim()
+    typeof obj.topic === "string" && oneLine(obj.topic).length > 0
+      ? oneLine(obj.topic)
       : "unknown";
   const project =
-    typeof obj.project === "string" && obj.project.trim().length > 0
-      ? obj.project.trim()
+    typeof obj.project === "string" && oneLine(obj.project).length > 0
+      ? oneLine(obj.project)
       : fallbackProject;
   const confidenceRaw =
     typeof obj.confidence === "number"
@@ -992,6 +1000,6 @@ export function parseClassification(
   // rejected in review, a wrong drop is lost once the transcript expires.
   const value = typeof obj.value === "string" ? Number.parseInt(obj.value, 10) : obj.value;
   if (typeof value !== "number" || !(value < MIN_NOTE_VALUE)) return base;
-  const reason = typeof obj.value_reason === "string" ? obj.value_reason.trim() : "";
+  const reason = typeof obj.value_reason === "string" ? oneLine(obj.value_reason).slice(0, MAX_REASON_CHARS) : "";
   return { ...base, notKept: reason || "no reason given" };
 }

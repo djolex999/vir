@@ -1098,6 +1098,36 @@ export class StateDb {
       .all() as SessionRow[];
   }
 
+  // Sessions skipped with no reason: free-filter skips, and classifier drops
+  // from before 0.44.2, which recorded none.
+  listSkippedWithoutReason(): SessionRow[] {
+    return this.db
+      .prepare(
+        `SELECT * FROM sessions
+         WHERE skipped = 1 AND skip_reason IS NULL AND error IS NULL${this.servingGate()}`,
+      )
+      .all() as SessionRow[];
+  }
+
+  // Whether another copy of this session (same id, another project folder) was
+  // already dealt with: it holds or held a note (live, rejected, pruned or
+  // archived), is on reconcile's own retry list, or got a not-kept verdict.
+  // liveCopyOf() sees only live notes, so a rejected one could come back.
+  hasSettledCopy(path: string): boolean {
+    const sessionId = sessionKeyOf(path);
+    if (sessionId === null) return false;
+    const rows = this.db
+      .prepare(
+        `SELECT path FROM sessions
+         WHERE path LIKE ? AND path <> ?
+           AND (skipped = 0 OR skip_reason = 'not-kept'
+                OR rejected_at IS NOT NULL OR pruned_at IS NOT NULL)`,
+      )
+      .all(`%/${sessionId}.jsonl`, path) as Array<{ path: string }>;
+    // LIKE also matches a longer basename ending in the id; keep exact ones.
+    return rows.some((r) => sessionKeyOf(r.path) === sessionId);
+  }
+
   // A failure must record its error WITHOUT bumping the stored hash — the
   // hash means "this exact transcript distilled successfully", so writing it
   // on a failed attempt makes isProcessed() true and hides the session from
