@@ -2,11 +2,15 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NO_DRIFT, renderDrift } from "./render.js";
 import { runDrift, writeDriftReport } from "./run.js";
 import { driftToolReport } from "./tool.js";
 import type { DriftItem } from "./types.js";
+
+// Each test runs about 30 real git processes: on a busy machine the default
+// 5 s limit fails them at random.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 let root: string;
 
