@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.44.2 — 2026-12-23
 
 **vir stops throwing away useful sessions.**
 
