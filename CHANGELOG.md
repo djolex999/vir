@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **`vir reconcile --not-kept` brings back sessions that were dropped by mistake.** Versions before 0.44.2 dropped many useful sessions and recorded no reason. This runs them through the new rule: each one becomes a note, or gets a recorded reason and is not offered again.
+  - It takes the 25 oldest first; run it again for the next batch, or set `--limit <n>`. `--dry-run` lists them without spending anything.
+  - Sessions the free filter skipped, excluded projects and transcripts that are already gone are left out.
+- `vir reconcile` no longer shows "$0" in its confirmation on a subscription provider; it says "quota".
+
 ## 0.44.2 — 2026-12-23
 
 **vir stops throwing away useful sessions.**

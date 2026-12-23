@@ -540,6 +540,7 @@ with your distro, init system, and Node version.
 | `vir doctor`                | cheap | 15 install/config checks                  |
 | `vir notifications`         | free  | Allow vir's macOS notifications + send a test |
 | `vir reconcile`             | $$    | Retry sessions that failed, cache-bypassed |
+| `vir reconcile --not-kept`  | $$    | Retry sessions dropped before 0.44.2      |
 | `vir mcp install`           | free  | Register the MCP server with Claude Code  |
 
 Most commands take `--dry-run`, `--yes`, or `--json` where they make sense;

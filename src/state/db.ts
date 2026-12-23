@@ -1098,6 +1098,17 @@ export class StateDb {
       .all() as SessionRow[];
   }
 
+  // Sessions skipped with no reason: free-filter skips, and classifier drops
+  // from before 0.44.2, which recorded none.
+  listSkippedWithoutReason(): SessionRow[] {
+    return this.db
+      .prepare(
+        `SELECT * FROM sessions
+         WHERE skipped = 1 AND skip_reason IS NULL AND error IS NULL${this.servingGate()}`,
+      )
+      .all() as SessionRow[];
+  }
+
   // A failure must record its error WITHOUT bumping the stored hash — the
   // hash means "this exact transcript distilled successfully", so writing it
   // on a failed attempt makes isProcessed() true and hides the session from
