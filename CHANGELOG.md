@@ -1,10 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.45.0 — 2026-12-23
+
+**`vir reconcile --not-kept` recovers sessions that older versions threw away.**
 
 - **`vir reconcile --not-kept` brings back sessions that were dropped by mistake.** Versions before 0.44.2 dropped many useful sessions and recorded no reason. This runs them through the new rule: each one becomes a note, or gets a recorded reason and is not offered again.
   - It takes the 25 oldest first; run it again for the next batch, or set `--limit <n>`. `--dry-run` lists them without spending anything.
   - Sessions the free filter skipped, excluded projects and transcripts that are already gone are left out.
+  - So is a session with a second copy in another project folder, if that copy already has a note, a verdict, or was rejected or pruned.
 - **Text from the model is cleaned before use.** Topics, titles, projects, themes and drop reasons lose line breaks and control characters, so text hidden in a transcript can't change your terminal or add fields to a note.
 - `vir reconcile` no longer shows "$0" in its confirmation on a subscription provider; it says "quota".
 
