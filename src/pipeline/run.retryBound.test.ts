@@ -7,7 +7,7 @@ import { runPipeline } from "./run.js";
 // retry it. The spy sits on Distiller.run (the paid-call boundary).
 
 const spies = vi.hoisted(() => ({
-  distill: vi.fn(async () => null),
+  distill: vi.fn(async () => ({ notKept: "nothing durable" })),
   exhausted: vi.fn(() => false),
   recordError: vi.fn(),
 }));

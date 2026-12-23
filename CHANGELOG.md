@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+**vir stops throwing away useful sessions.**
+
+- **Keep or drop now has a defined scale.** vir used to drop any session with a "confidence" of 0.6 or less, a number the prompt never explained. Haiku 5.5 answers 0.6 for most sessions, so after it became the default in October more than half of them got no note. The classifier now rates what a note would be worth from 0 to 3, and only 0 and 1 are dropped.
+  - On 25 real sessions labeled as useful by hand, the old prompt kept 6 and the new one all 25.
+  - Expect more notes, and more use of your provider, than in recent weeks.
+- **The classifier sees how a session ended,** not only how it started.
+- **Every dropped session has a reason,** in `~/.vir/daemon.log` and the database. The run summary there says `notKept=` instead of `lowConf=`.
+- **`vir doctor` shows how many sessions were not kept** in the last 30 days, and warns at half or more.
+- Sessions dropped earlier are not retried automatically.
+
 ## 0.44.1 — 2026-12-22
 
 - **Keyword search finds more.** It now matches Cyrillic and Latin letters with diacritics, text in inline code, and names like `NODE_MODULE_VERSION`. A verified note still wins a near-tie, but no longer jumps ahead of much better matches.

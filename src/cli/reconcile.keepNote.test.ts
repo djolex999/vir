@@ -91,7 +91,7 @@ beforeEach(() => {
   withDb((db) => db.reset());
   spies.passes.value = true;
   spies.distill.mockReset();
-  spies.distill.mockResolvedValue(null);
+  spies.distill.mockResolvedValue({ notKept: "nothing durable" });
 });
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true });

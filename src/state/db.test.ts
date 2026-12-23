@@ -768,3 +768,19 @@ describe("StateDb.getStats on a pre-migration schema", () => {
     }
   });
 });
+
+describe("countKeepVerdicts", () => {
+  it("counts notes and not-kept sessions since a date, nothing else", () => {
+    const dir = mkdtempSync(join(tmpdir(), "vir-keep-"));
+    const db = new StateDb(join(dir, "vir.db"));
+    const row = { hash: "h", notePaths: [] };
+    db.record({ ...row, path: "/a", skipped: false, content: "note", category: "pattern", topic: "t" });
+    db.record({ ...row, path: "/b", skipped: true, skipReason: "not-kept", skipDetail: "dull" });
+    db.record({ ...row, path: "/c", skipped: true });
+    db.record({ ...row, path: "/d", skipped: true, skipReason: "agent-transcript" });
+    expect(db.countKeepVerdicts("2000-01-01")).toEqual({ kept: 1, notKept: 1 });
+    expect(db.countKeepVerdicts("2999-01-01")).toEqual({ kept: 0, notKept: 0 });
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+});

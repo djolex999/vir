@@ -298,6 +298,15 @@ describe("shared helpers for other session sources", () => {
     expect(s).toBe("# User messages\nu\n\n# Assistant messages\na\n\n# Tool calls: 2\n\n# Files touched (1):\nsrc/x.ts");
   });
 
+  it("keeps the start and the end of long text, so classify sees how it turned out", async () => {
+    const { buildRawSummary } = await import("./parser.js");
+    const long = (tag: string) => `${tag}-START ${"x".repeat(50_000)} ${tag}-END`;
+    const s = buildRawSummary({ userText: long("U"), assistantText: long("A"), toolCallCount: 0, filesTouched: [] });
+    for (const mark of ["U-START", "U-END", "A-START", "A-END"]) expect(s).toContain(mark);
+    expect(s).toMatch(/\[\d+ chars cut\]/);
+    expect(s.length).toBeLessThan(12_300);
+  });
+
   it("exports extractToolResultContent, rendering non-text parts as [type]", async () => {
     const { extractToolResultContent } = await import("./parser.js");
     expect(extractToolResultContent([{ type: "text", text: "hi" }, { type: "input_image" }])).toBe("hi\n[input_image]");

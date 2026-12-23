@@ -18,8 +18,13 @@ import {
   selectDistillModel,
 } from "./distiller.js";
 import { ClaudeCliError, ClaudeCliLimitError } from "./claudeCli.js";
-import type { Category, Classification } from "./types.js";
+import type { Category, Classification, DistilledNote, NotKept } from "./types.js";
 import type { Config } from "../config.js";
+
+function kept(r: DistilledNote | NotKept): DistilledNote {
+  if ("notKept" in r) throw new Error(`not kept: ${r.notKept}`);
+  return r;
+}
 
 describe("claude-cli provider plumbing", () => {
   it("a subscription limit is a WALL, never retried — retrying burns quota against a closed door", () => {
@@ -335,15 +340,36 @@ describe("unparseable classify responses are transient, not a verdict", () => {
     await expect(d.run(session, "", "")).rejects.toThrow(ClassifyParseError);
   });
 
-  it("run() still returns null for a real low-confidence verdict", async () => {
+  it("run() returns the reason when classify says not to keep the session", async () => {
     const d = new StubDistiller({
       category: "pattern",
       topic: "a real but dull topic",
       project: "vir",
-      confidence: 0.2,
+      confidence: 0.9,
       themes: [],
+      notKept: "only a status check",
     });
-    await expect(d.run(session, "", "")).resolves.toBeNull();
+    await expect(d.run(session, "", "")).resolves.toEqual({ notKept: "only a status check" });
+  });
+
+  it("a low confidence alone no longer drops a session", async () => {
+    const d = new StubDistiller({
+      category: "pattern", topic: "t", project: "vir", confidence: 0.2, themes: [],
+    });
+    vi.spyOn(d, "distill").mockResolvedValue("## Summary\nnote");
+    vi.spyOn(d, "retitle").mockResolvedValue("t");
+    await expect(d.run(session, "", "")).resolves.toMatchObject({ markdown: "## Summary\nnote" });
+  });
+
+  it("drops below value 2, and keeps when the value is missing or unreadable", () => {
+    const parse = (extra: string) =>
+      parseClassification(`{"category":"pattern","topic":"x","project":"vir","confidence":0.5${extra}}`, "vir").notKept;
+    expect(parse(',"value":1,"value_reason":" only a merge "')).toBe("only a merge");
+    expect(parse(',"value":"0"')).toBe("no reason given");
+    expect(parse(',"value":2,"value_reason":"a fix"')).toBeUndefined();
+    expect(parse(',"value":3')).toBeUndefined();
+    expect(parse(',"value":"high"')).toBeUndefined();
+    expect(parse("")).toBeUndefined();
   });
 });
 
@@ -387,13 +413,13 @@ describe("the note is titled from the finished note, not from classify", () => {
 
   it("uses the retitle as the topic and keeps everything else from classify", async () => {
     const d = new StubDistiller(async () => "jezgro-trademark-cleared");
-    const note = await d.run(session, "", "");
-    expect(note?.classification).toEqual({ ...cls, topic: "jezgro-trademark-cleared" });
+    const note = kept(await d.run(session, "", ""));
+    expect(note.classification).toEqual({ ...cls, topic: "jezgro-trademark-cleared" });
   });
 
   it("keeps the classify topic when the title response is unusable", async () => {
     const d = new StubDistiller(async () => null);
-    expect((await d.run(session, "", ""))?.classification.topic).toBe(
+    expect(kept(await d.run(session, "", "")).classification.topic).toBe(
       "classify guessed this",
     );
   });
@@ -404,7 +430,7 @@ describe("the note is titled from the finished note, not from classify", () => {
     const d = new StubDistiller(async () => {
       throw new ClaudeCliError("boom", 1, 500);
     });
-    expect((await d.run(session, "", ""))?.classification.topic).toBe(
+    expect(kept(await d.run(session, "", "")).classification.topic).toBe(
       "classify guessed this",
     );
   });
@@ -496,14 +522,14 @@ describe("gotchas get a one-line lesson read off the finished note", () => {
 
   it("carries the lesson on a gotcha note", async () => {
     const d = new StubDistiller(gotcha, async () => "Pin the npm version CI uses.");
-    expect((await d.run(session, "", ""))?.lesson).toBe("Pin the npm version CI uses.");
+    expect(kept(await d.run(session, "", "")).lesson).toBe("Pin the npm version CI uses.");
   });
 
   // Only gotchas reach CLAUDE.md, so other categories don't pay for the call.
   it("skips the call for other categories", async () => {
     const d = new StubDistiller({ ...gotcha, category: "pattern" }, async () => "x");
-    const note = await d.run(session, "", "");
-    expect(note?.lesson).toBeNull();
+    const note = kept(await d.run(session, "", ""));
+    expect(note.lesson).toBeNull();
     expect(d.lessonCalls).toBe(0);
   });
 
@@ -511,9 +537,9 @@ describe("gotchas get a one-line lesson read off the finished note", () => {
     const d = new StubDistiller(gotcha, async () => {
       throw new ClaudeCliError("boom", 1, 500);
     });
-    const note = await d.run(session, "", "");
-    expect(note?.markdown).toBe("## Summary\n\nBody.");
-    expect(note?.lesson).toBeNull();
+    const note = kept(await d.run(session, "", ""));
+    expect(note.markdown).toBe("## Summary\n\nBody.");
+    expect(note.lesson).toBeNull();
   });
 
   it("lets a subscription limit through", async () => {

@@ -124,7 +124,7 @@ beforeEach(() => {
   spies.parse.mockClear();
   spies.passes.value = true;
   spies.distill.mockReset();
-  spies.distill.mockResolvedValue(null);
+  spies.distill.mockResolvedValue({ notKept: "nothing durable" });
 });
 
 describe("runPipeline — a skip never hides an existing note", () => {

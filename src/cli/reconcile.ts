@@ -402,7 +402,7 @@ export async function runReconcile(
           writer,
         });
         if (outcome.kind !== "distilled") {
-          // Filtered or low confidence. A row with a last good note keeps it
+          // Filtered or not worth a note. A row with a last good note keeps it
           // (served again); one without is recorded skipped so a future pass
           // doesn't keep retrying it.
           if (outcome.kind !== "deferred" && outcome.keptNote) {

@@ -216,7 +216,7 @@ afterEach(() => {
 
 beforeEach(() => {
   spies.distill.mockReset();
-  spies.distill.mockResolvedValue(null);
+  spies.distill.mockResolvedValue({ notKept: "nothing durable" });
   spies.recordError.mockClear();
   spies.scan.mockReset();
   spies.articles.mockReset();

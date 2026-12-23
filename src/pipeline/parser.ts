@@ -230,7 +230,10 @@ export function buildRawSummary(opts: {
   ].join("\n\n");
 }
 
+// Keeps both ends: how a session turned out is at the end, and classify judged
+// long sessions on their opening alone when only the start was kept.
 function truncate(s: string, n: number): string {
   if (s.length <= n) return s;
-  return s.slice(0, n) + `\n…[truncated ${s.length - n} chars]`;
+  const head = Math.floor(n / 2);
+  return `${s.slice(0, head)}\n…[${s.length - n} chars cut]…\n${s.slice(s.length - (n - head))}`;
 }

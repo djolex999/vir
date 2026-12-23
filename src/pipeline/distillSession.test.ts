@@ -35,7 +35,7 @@ describe("distillOneSession — oversized transcripts are trimmed to fit", () =>
     await distillOneSession(parsed(big), { path: "/p/s.jsonl", hash: "h" }, {
       cfg: { filterThreshold: 0, filterToolCalls: "off" } as unknown as Config,
       db,
-      distiller: { run: vi.fn(async (_p, _s, content: string) => { seen.push(content); return null; }) },
+      distiller: { run: vi.fn(async (_p, _s, content: string) => { seen.push(content); return { notKept: "nothing durable" }; }) },
       writer: { write: vi.fn(async () => []), flushPendingEmbeddings: vi.fn() },
       log: (m) => logs.push(m),
     });
@@ -52,9 +52,33 @@ describe("distillOneSession — oversized transcripts are trimmed to fit", () =>
     await distillOneSession(parsed("short transcript"), { path: "/p/s.jsonl", hash: "h" }, {
       cfg: { filterThreshold: 0, filterToolCalls: "off" } as unknown as Config,
       db,
-      distiller: { run: vi.fn(async (_p, _s, content: string) => { seen.push(content); return null; }) },
+      distiller: { run: vi.fn(async (_p, _s, content: string) => { seen.push(content); return { notKept: "nothing durable" }; }) },
       writer: { write: vi.fn(async () => []), flushPendingEmbeddings: vi.fn() },
     });
     expect(seen[0]).toBe("short transcript");
+  });
+});
+
+describe("distillOneSession — a session not worth a note", () => {
+  const deps = () => ({
+    cfg: { filterThreshold: 0, filterToolCalls: "off" } as unknown as Config,
+    db,
+    distiller: { run: vi.fn(async () => ({ notKept: "only a status check" })) },
+    writer: { write: vi.fn(async () => []), flushPendingEmbeddings: vi.fn() },
+  });
+
+  it("records why, and stays processed", async () => {
+    const outcome = await distillOneSession(parsed("t"), { path: "/p/s.jsonl", hash: "h" }, deps());
+    expect(outcome).toEqual({ kind: "not-kept", keptNote: false, reason: "only a status check" });
+    expect(db.getByPath("/p/s.jsonl")).toMatchObject({
+      skipped: 1, skip_reason: "not-kept", skip_detail: "only a status check",
+    });
+    expect(db.isProcessed("/p/s.jsonl", "h")).toBe(true);
+  });
+
+  it("a later record without a detail clears it", async () => {
+    await distillOneSession(parsed("t"), { path: "/p/s.jsonl", hash: "h" }, deps());
+    db.record({ path: "/p/s.jsonl", hash: "h2", skipped: true, notePaths: [] });
+    expect(db.getByPath("/p/s.jsonl")).toMatchObject({ skip_reason: null, skip_detail: null });
   });
 });

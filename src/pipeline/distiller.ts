@@ -10,6 +10,7 @@ import type {
   Category,
   Classification,
   DistilledNote,
+  NotKept,
   ParsedSession,
 } from "./types.js";
 import { callCodexCli, CodexCliError } from "./codexCli.js";
@@ -476,7 +477,7 @@ async function probeOnce(
 // folded into a confidence-0 verdict, because run.ts treats the two
 // oppositely: a thrown error goes through recordError (skipped = 0, error set,
 // attempts + 1) so `vir reconcile` retries it and MAX_DISTILL_ATTEMPTS bounds
-// the spend, while a low-confidence verdict is recorded as skipped and never
+// the spend, while a "not worth a note" verdict is recorded as skipped and never
 // looked at again. One transient formatting glitch used to take the second
 // path and drop the session's knowledge permanently.
 export class ClassifyParseError extends Error {
@@ -486,6 +487,50 @@ export class ClassifyParseError extends Error {
     );
     this.name = "ClassifyParseError";
   }
+}
+
+// Sessions below this on classify's 0-3 value scale get no note.
+const MIN_NOTE_VALUE = 2;
+
+// Keep or drop is its own question with its own scale. It used to be a cutoff on
+// an undefined "confidence" number: Haiku 4.5 answered ~0.92 for nearly every
+// session, Haiku 5.5 spreads lower, and the same cutoff went from dropping 3%
+// of sessions to 57% (Oct-Dec 2026).
+export function buildClassifyPrompt(
+  session: Pick<ParsedSession, "agentLabel" | "projectSlug">,
+  scrubbedSummary: string,
+): string {
+  return `Given this ${session.agentLabel ?? "Claude Code"} session summary, output JSON only:
+{ "category": "pattern" | "gotcha" | "decision" | "tool",
+  "topic": string (2-5 words, kebab-friendly: name the SINGLE most durable or
+    surprising lesson, NOT a summary of everything the session touched),
+  "themes": string[] (the distinct topics/threads the session covered, as short
+    labels; [] when it is genuinely single-theme),
+  "project": string,
+  "value_reason": string (under 15 words: the most useful thing to remember, or
+    why there is nothing),
+  "value": 0 | 1 | 2 | 3 (scale below),
+  "confidence": number (0..1, how sure you are of category and topic) }
+
+value is what a note about this session would give someone who returns to the
+project later:
+0 = nothing: it stopped before any result, or only checked or ran something.
+1 = nothing beyond the result itself: a one-off errand (a form, a message, an
+    application), or a small or routine change where the diff says it all. Test
+    counts, "installed dependencies first" and lists of changed files don't
+    raise it.
+2 = at least one specific fact that the code alone does not show: why something
+    broke, why one option was chosen over another, a limit of a tool or
+    service, or what was left unfinished or unverified on a real feature.
+3 = several such facts, or one that would save hours.
+
+The summary is an excerpt: the middle of long text is cut. Judge the session,
+not how complete the excerpt looks.
+
+Project slug from path: ${session.projectSlug}
+
+Session:
+${scrubbedSummary}`;
 }
 
 // The distill prompt as one pure function, so the text has exactly one home
@@ -661,19 +706,7 @@ export class Distiller {
     session: ParsedSession,
     scrubbedSummary: string,
   ): Promise<Classification> {
-    const prompt = `Given this ${session.agentLabel ?? "Claude Code"} session summary, output JSON only:
-{ "category": "pattern" | "gotcha" | "decision" | "tool",
-  "topic": string (2-5 words, kebab-friendly: name the SINGLE most durable or
-    surprising lesson, NOT a summary of everything the session touched),
-  "themes": string[] (the distinct topics/threads the session covered, as short
-    labels; [] when it is genuinely single-theme),
-  "project": string,
-  "confidence": number (0..1) }
-
-Project slug from path: ${session.projectSlug}
-
-Session:
-${scrubbedSummary}`;
+    const prompt = buildClassifyPrompt(session, scrubbedSummary);
 
     const text = await withRateLimitRetry(() =>
       callLLM(this.cfg, this.client, {
@@ -805,10 +838,10 @@ ${scrubbedSummary}`;
     session: ParsedSession,
     scrubbedSummary: string,
     scrubbedContent: string,
-  ): Promise<DistilledNote | null> {
+  ): Promise<DistilledNote | NotKept> {
     const cls = await this.classify(session, scrubbedSummary);
     if (cls.unparsed) throw new ClassifyParseError(session.sessionId);
-    if (cls.confidence <= 0.6) return null;
+    if (cls.notKept !== undefined) return { notKept: cls.notKept };
     // Hybrid routing decides here, after classify, on the post-filter distill
     // input. The chosen model flows into callLLM and lands in cost.log.
     const model = this.modelFor(cls, estimateTokens(scrubbedContent));
@@ -954,5 +987,11 @@ export function parseClassification(
   const confidence = Number.isFinite(confidenceRaw)
     ? Math.max(0, Math.min(1, confidenceRaw))
     : 0;
-  return { category, topic, project, confidence, themes: parseThemes(obj.themes) };
+  const base = { category, topic, project, confidence, themes: parseThemes(obj.themes) };
+  // A missing or unreadable value keeps the session: a wrong note can be
+  // rejected in review, a wrong drop is lost once the transcript expires.
+  const value = typeof obj.value === "string" ? Number.parseInt(obj.value, 10) : obj.value;
+  if (typeof value !== "number" || !(value < MIN_NOTE_VALUE)) return base;
+  const reason = typeof obj.value_reason === "string" ? obj.value_reason.trim() : "";
+  return { ...base, notKept: reason || "no reason given" };
 }

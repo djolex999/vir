@@ -43,6 +43,7 @@ import { isClaudeAvailable, isInstalled } from "../mcp/install.js";
 import { gatherProjectsReport } from "../cli/projects.js";
 import { compressedWarning, transcriptFile, transcriptReadable, ZST } from "../pipeline/transcriptFile.js";
 import { StateDb } from "../state/db.js";
+import { KEEP_RATE_DAYS, keepRateCheck } from "./keepRate.js";
 import { distillFailureCheck } from "./distillFailures.js";
 import {
   preflightFailureCheck,
@@ -678,6 +679,20 @@ export function checkDistillFailures(): CheckResult | null {
   }
 }
 
+function checkKeepRate(): CheckResult | null {
+  let db: StateDb | null = null;
+  try {
+    db = new StateDb(STATE_PATH, { readonly: true });
+    const since = new Date(Date.now() - KEEP_RATE_DAYS * 86_400_000).toISOString();
+    return keepRateCheck(db.countKeepVerdicts(since));
+  } catch {
+    // No database yet, or one with an older schema: nothing to report.
+    return null;
+  } finally {
+    db?.close();
+  }
+}
+
 function checkPrunedNotes(): CheckResult | null {
   let db: StateDb | null = null;
   try {
@@ -973,6 +988,8 @@ export async function runDoctor(): Promise<void> {
   record(checkQueryLog(cfg));
   const failures = checkDistillFailures();
   if (failures) record(failures);
+  const keepRate = checkKeepRate();
+  if (keepRate) record(keepRate);
   const pruned = checkPrunedNotes();
   if (pruned) record(pruned);
   const limitPattern = checkClaudeCliLimitPattern(cfg);
