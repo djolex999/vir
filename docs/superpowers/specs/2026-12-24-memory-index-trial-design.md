@@ -71,7 +71,7 @@ Sizes are estimates at 3.6 bytes per token. This is more than the 3,000 tokens I
 
 **Length:** 60 sessions across the three projects, or until **2027-01-21**, whichever comes first. I said two weeks, but that would be too few sessions. At December's pace, `growthq_us` and `muninn` alone reach about 50 by January 21.
 
-**A session counts if** its transcript shows the lessons were loaded, you typed in it (transcripts mark your messages with `origin.kind: "human"`; a prompt sent by another agent has no such mark), it started after `apply`, and it isn't a subagent, an SDK run or about vir itself. A session stored under two folders counts once.
+**A session counts if** its transcript shows the lessons loaded after `apply`, you typed a prompt that Claude answered with them loaded (transcripts mark your messages with `origin.kind: "human"`; a prompt sent by another agent has no such mark), and it isn't a subagent, an SDK run or about vir itself. A session stored under two folders counts once. One you opened before the trial counts from the moment the lessons load in it. That was added on day one, before anything was counted, because the first real session had been open since December 11.
 
 **A use is** a reply citing `vir:<id>`, or a tool call opening a file in `memory/vir/`. Upkeep doesn't count.
 

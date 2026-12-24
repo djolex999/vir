@@ -239,6 +239,16 @@ describe("report", () => {
     expect(await report(env)).toContain("1 line(s) of Claude's own inside the section");
   });
 
+  it("counts a session opened weeks before the trial once the lessons load in it", async () => {
+    transcript(FOLDER, "s-long", "vir:aaaa1111");
+    const file = join(env.claudeProjectsDir, FOLDER, "s-long.jsonl");
+    const old = { timestamp: "2026-12-11T10:00:00.000Z", entrypoint: "claude-desktop", origin: { kind: "human" } };
+    writeFileSync(file, `${JSON.stringify({ ...old, type: "user", message: { role: "user", content: "old" } })}\n${read(file)}`);
+    utimesSync(file, new Date("2026-12-28T10:00:00.000Z"), new Date("2026-12-28T10:00:00.000Z"));
+    const text = await report(env);
+    expect(text).toContain("muninn: 1 sessions, 1 with a use");
+  });
+
   it("still counts sessions from before remove", async () => {
     transcript(FOLDER, "s1", "vir:aaaa1111");
     clock = "2026-12-30T09:00:00.000Z";

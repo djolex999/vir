@@ -11,12 +11,11 @@ export interface Use {
 export interface SessionScan {
   sessionId: string;
   project: string;
-  startedAt: string | null;
+  loadedAt: string | null; // when the lessons first loaded; null if they never did
   entrypoint: string | null;
   sidechain: boolean;
-  typed: number;
-  loaded: boolean;
-  firstPrompt: string;
+  typed: number; // owner's prompts that Claude answered with the lessons loaded
+  firstPrompt: string; // the first of those
   uses: Use[];
 }
 
@@ -60,16 +59,18 @@ function objects(v: unknown): Json[] {
 
 export class SessionScanner {
   private readonly scan: SessionScan;
+  // Prompts Claude hasn't started answering. The index usually loads right
+  // after the prompt is stored, so these still get the lessons.
+  private unanswered: string[] = [];
 
   constructor(sessionId: string, project: string) {
     this.scan = {
       sessionId,
       project,
-      startedAt: null,
+      loadedAt: null,
       entrypoint: null,
       sidechain: false,
       typed: 0,
-      loaded: false,
       firstPrompt: "",
       uses: [],
     };
@@ -86,14 +87,17 @@ export class SessionScanner {
     if (!isObject(evt) || evt.type === "api-request-blob") return;
     const s = this.scan;
     const at = typeof evt.timestamp === "string" ? evt.timestamp : "";
-    if (s.startedAt === null && at !== "") s.startedAt = at;
     if (s.entrypoint === null && typeof evt.entrypoint === "string") s.entrypoint = evt.entrypoint;
     if (evt.isSidechain === true) s.sidechain = true;
 
     if (evt.type === "attachment" && isObject(evt.attachment) && evt.attachment.type === "instructions") {
-      s.loaded ||= objects(evt.attachment.files).some(
+      const hasLessons = objects(evt.attachment.files).some(
         (f) => f.type === "AutoMem" && typeof f.content === "string" && f.content.includes(HEADING),
       );
+      if (hasLessons && s.loadedAt === null) {
+        s.loadedAt = at;
+        for (const prompt of this.unanswered) this.count(prompt);
+      }
       return;
     }
     const content = isObject(evt.message) ? evt.message.content : undefined;
@@ -101,7 +105,10 @@ export class SessionScanner {
     // prompts from the owner's.
     const human = isObject(evt.origin) && evt.origin.kind === "human";
     if (evt.type === "user" && evt.isMeta !== true && human) this.typed(content);
-    if (evt.type === "assistant") this.reply(content, at);
+    if (evt.type === "assistant") {
+      this.unanswered = [];
+      this.reply(content, at);
+    }
   }
 
   result(): SessionScan {
@@ -113,11 +120,16 @@ export class SessionScanner {
     const blocks =
       typeof content === "string" ? [content] : objects(content).flatMap((b) => (b.type === "text" && typeof b.text === "string" ? [b.text] : []));
     if (blocks.length === 0) return;
-    this.scan.typed += 1;
-    if (this.scan.firstPrompt !== "") return;
     // The app puts its own reminders in front of the prompt.
     const prompt = blocks.join(" ").replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, " ");
-    this.scan.firstPrompt = prompt.replace(/\s+/g, " ").trim().slice(0, 200);
+    const short = prompt.replace(/\s+/g, " ").trim().slice(0, 200);
+    if (this.scan.loadedAt === null) this.unanswered.push(short);
+    else this.count(short);
+  }
+
+  private count(prompt: string): void {
+    this.scan.typed += 1;
+    if (this.scan.firstPrompt === "") this.scan.firstPrompt = prompt;
   }
 
   private reply(content: unknown, at: string): void {
@@ -152,10 +164,10 @@ export function countable(scans: SessionScan[], windows: Record<string, Window>,
     }
     merged.set(s.sessionId, {
       ...seen,
-      startedAt: [seen.startedAt, s.startedAt].filter((t) => t !== null).sort()[0] ?? null,
+      loadedAt: [seen.loadedAt, s.loadedAt].filter((t) => t !== null).sort()[0] ?? null,
       sidechain: seen.sidechain || s.sidechain,
       typed: Math.max(seen.typed, s.typed),
-      loaded: seen.loaded || s.loaded,
+      firstPrompt: seen.firstPrompt || s.firstPrompt,
       uses: [...seen.uses, ...s.uses],
     });
   }
@@ -163,13 +175,14 @@ export function countable(scans: SessionScan[], windows: Record<string, Window>,
   const out: SessionScan[] = [];
   for (const s of merged.values()) {
     const w = windows[s.project];
-    if (w === undefined || s.startedAt === null || s.startedAt < w.appliedAt) continue;
-    if (w.removedAt !== null && s.startedAt >= w.removedAt) continue;
-    if (!s.loaded || s.typed === 0 || s.sidechain || s.entrypoint?.startsWith("sdk") || exclude.includes(s.sessionId)) continue;
+    // The load time decides, not the start: a session can stay open for weeks.
+    if (w === undefined || s.loadedAt === null || s.loadedAt < w.appliedAt) continue;
+    if (w.removedAt !== null && s.loadedAt >= w.removedAt) continue;
+    if (s.typed === 0 || s.sidechain || s.entrypoint?.startsWith("sdk") || exclude.includes(s.sessionId)) continue;
     const uses = s.uses.filter((u, i, all) => w.ids.includes(u.id) && all.findIndex((x) => x.id === u.id) === i);
     out.push({ ...s, uses });
   }
-  return out.sort((a, b) => (a.startedAt ?? "").localeCompare(b.startedAt ?? "")).slice(0, MAX_SESSIONS);
+  return out.sort((a, b) => (a.loadedAt ?? "").localeCompare(b.loadedAt ?? "")).slice(0, MAX_SESSIONS);
 }
 
 // The pass marks from the spec. `removed`: projects whose lessons are already

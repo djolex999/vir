@@ -37,18 +37,37 @@ function scan(...lines: string[]): SessionScan {
 const found = (s: SessionScan): string[][] => s.uses.map((u) => [u.id, u.kind]);
 
 describe("SessionScanner", () => {
-  it("reads start, entrypoint, typed messages and the first prompt", () => {
+  it("reads the load time, entrypoint, typed messages and the first prompt", () => {
     const s = scan(loadedLine(), userLine("fix the\nbug"), toolResult("out"), userLine("thanks"));
     expect(s).toMatchObject({
       sessionId: "s1",
       project: "muninn",
-      startedAt: "2026-12-28T10:00:00.000Z",
+      loadedAt: "2026-12-28T10:00:00.000Z",
       entrypoint: "claude-desktop",
       sidechain: false,
       typed: 2,
-      loaded: true,
       firstPrompt: "fix the bug",
     });
+  });
+
+  it("counts a long-running session from the prompt that first had the lessons", () => {
+    const old = { timestamp: "2026-12-11T10:00:00.000Z" };
+    const s = scan(
+      line({ ...old, type: "user", ...HUMAN, message: { role: "user", content: "weeks ago" } }),
+      loadedLine("- a memory"),
+      assistantLine("done"),
+      userLine("today's prompt"), // the prompt is stored just before the index loads
+      loadedLine(),
+      assistantLine("ok"),
+      userLine("and another"),
+    );
+    expect(s).toMatchObject({ loadedAt: "2026-12-28T10:00:00.000Z", typed: 2, firstPrompt: "today's prompt" });
+  });
+
+  it("doesn't count a prompt Claude had already started answering when the lessons loaded", () => {
+    const lines = [userLine("before"), assistantLine("working"), loadedLine(), assistantLine("still working")];
+    expect(scan(...lines)).toMatchObject({ typed: 0, firstPrompt: "" });
+    expect(scan(...lines, userLine("after"))).toMatchObject({ typed: 1, firstPrompt: "after" });
   });
 
   it("doesn't count a prompt an agent sent, even from the desktop app", () => {
@@ -60,12 +79,12 @@ describe("SessionScanner", () => {
   it("shows the prompt, not the app's reminder before it", () => {
     const reminder = "<system-reminder>\nYou are operating in a git worktree.\n</system-reminder>";
     const blocks = [{ type: "text", text: reminder }, { type: "text", text: "fix the login bug" }];
-    expect(scan(line({ type: "user", ...HUMAN, message: { role: "user", content: blocks } })).firstPrompt).toBe("fix the login bug");
-    expect(scan(userLine(`${reminder}\nfix the login bug`)).firstPrompt).toBe("fix the login bug");
+    expect(scan(loadedLine(), line({ type: "user", ...HUMAN, message: { role: "user", content: blocks } })).firstPrompt).toBe("fix the login bug");
+    expect(scan(loadedLine(), userLine(`${reminder}\nfix the login bug`)).firstPrompt).toBe("fix the login bug");
   });
 
   it("doesn't count injected (isMeta) user lines as typed", () => {
-    expect(scan(line({ type: "user", ...HUMAN, isMeta: true, message: { role: "user", content: "x" } })).typed).toBe(0);
+    expect(scan(loadedLine(), line({ type: "user", ...HUMAN, isMeta: true, message: { role: "user", content: "x" } })).typed).toBe(0);
   });
 
   it("counts a citation in a reply and an opened note", () => {
@@ -102,13 +121,13 @@ describe("SessionScanner", () => {
   });
 
   it("is not loaded when the index lacks the heading, or there is no AutoMem file", () => {
-    expect(scan(loadedLine("- a memory")).loaded).toBe(false);
-    expect(scan(loadedLine(HEADING, "Project")).loaded).toBe(false);
-    expect(scan(userLine(HEADING)).loaded).toBe(false);
+    expect(scan(loadedLine("- a memory")).loadedAt).toBeNull();
+    expect(scan(loadedLine(HEADING, "Project")).loadedAt).toBeNull();
+    expect(scan(userLine(HEADING)).loadedAt).toBeNull();
   });
 
   it("survives lines that aren't JSON objects", () => {
-    expect(scan("{broken", "null", "[]", "", userLine("hi")).typed).toBe(1);
+    expect(scan("{broken", "null", "[]", "", loadedLine(), userLine("hi")).typed).toBe(1);
   });
 });
 
@@ -117,11 +136,10 @@ function session(sessionId: string, over: Partial<SessionScan> = {}): SessionSca
   return {
     sessionId,
     project: "muninn",
-    startedAt: "2026-12-28T10:00:00.000Z",
+    loadedAt: "2026-12-28T10:00:00.000Z",
     entrypoint: "claude-desktop",
     sidechain: false,
     typed: 1,
-    loaded: true,
     firstPrompt: "",
     uses: [],
     ...over,
@@ -135,14 +153,13 @@ describe("countable", () => {
   it("drops not-loaded, untyped, sidechain, SDK, excluded and out-of-window sessions", () => {
     const scans = [
       session("ok"),
-      session("not-loaded", { loaded: false }),
+      session("not-loaded", { loadedAt: null }),
       session("untyped", { typed: 0 }),
       session("sidechain", { sidechain: true }),
       session("sdk", { entrypoint: "sdk-cli" }),
       session("excluded"),
-      session("before", { startedAt: "2026-12-26T23:59:59.000Z" }),
-      session("after", { startedAt: "2027-01-05T00:00:00.000Z" }),
-      session("no-start", { startedAt: null }),
+      session("before", { loadedAt: "2026-12-26T23:59:59.000Z" }),
+      session("after", { loadedAt: "2027-01-05T00:00:00.000Z" }),
       session("other-project", { project: "elsewhere" }),
     ];
     expect(countable(scans, WINDOWS, ["excluded"]).map((s) => s.sessionId)).toEqual(["ok"]);
@@ -165,7 +182,7 @@ describe("countable", () => {
 
   it("stops at 60 sessions, earliest first", () => {
     const scans = Array.from({ length: 65 }, (_, i) =>
-      session(`s${i}`, { startedAt: new Date(Date.UTC(2026, 11, 28, 0, 65 - i)).toISOString() }),
+      session(`s${i}`, { loadedAt: new Date(Date.UTC(2026, 11, 28, 0, 65 - i)).toISOString() }),
     );
     const out = countable(scans, WINDOWS, []);
     expect(out).toHaveLength(60);
