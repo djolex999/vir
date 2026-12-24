@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.45.2 — 2026-12-24
+
+**An up-to-date README on npm, with new pictures.** The CLI works exactly as in 0.45.1.
+
+- The README describes everything up to 0.45, and has a current vault graph, a chart of what became of each transcript, a `vir ui` screenshot and a new demo.
+
 ## 0.45.1 — 2026-12-23
 
 **vir no longer saves a refusal or a chat reply as a note.**
