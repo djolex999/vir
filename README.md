@@ -23,7 +23,7 @@ developer-tools, mcp, local-first, cross-platform, llm-wiki
   <a href="https://www.npmjs.com/package/@djolex999/vir-cli"><img src="https://img.shields.io/npm/v/@djolex999/vir-cli?color=7c6af7&label=npm" alt="npm version"></a>
   <a href="https://www.npmjs.com/package/@djolex999/vir-cli"><img src="https://img.shields.io/npm/dw/@djolex999/vir-cli?color=4fd1a0" alt="npm downloads"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-22d3ee" alt="license"></a>
-  <a href="#project-status"><img src="https://img.shields.io/badge/tests-1858%20passing-22c55e" alt="tests"></a>
+  <a href="#project-status"><img src="https://img.shields.io/badge/tests-1932%20passing-22c55e" alt="tests"></a>
   <a href="#project-status"><img src="https://img.shields.io/badge/platforms-macOS%20%7C%20Linux-lightgrey" alt="platforms"></a>
   <a href="https://modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP-server-c084fc" alt="mcp"></a>
   <a href="#"><img src="https://img.shields.io/badge/local--first-yes-f59e0b" alt="local-first"></a>
@@ -38,16 +38,17 @@ vault stays yours.
 
 ## Two numbers
 
-**396 sessions.** Claude Code prunes transcripts after about 30 days. 396 of my
-distilled sessions now exist nowhere except this vault. The decisions and
-gotchas inside them would otherwise be gone.
+**151 notes.** Claude Code deletes transcripts after about 30 days. For 151 of
+the 488 notes in my vault, the session behind them is already gone from disk.
+The decisions and gotchas inside would otherwise be gone too.
 
-**1,386 transcripts, 410 notes.** Of the 1,386 transcripts vir has read on my
-machine, 562 were subagent runs, workflow phases, or sidechains — skipped by
-default — and 361 had nothing durable in them. 410 became notes. The vault holds
+**6,765 transcripts, 801 notes.** Of the 6,765 transcripts vir has seen on my
+machine, 4,880 were subagent runs, workflow phases or headless agents, skipped by
+default. 572 belong to projects I left out, and 512 gave no note. 801 became
+notes, and 488 are still there after review, pruning and dedupe. The vault holds
 your work, not your tooling's.
 
-Numbers from my machine, September 2026. Yours will differ. Website:
+Numbers from my machine, December 2026. Yours will differ. Website:
 [virwiki.dev](https://virwiki.dev).
 
 ## Quick start
@@ -68,7 +69,7 @@ over your sessions and writes notes. When you like the output,
 | Agent | Sessions | Status |
 |---|---|---|
 | Claude Code | `~/.claude/projects/` | ✅ |
-| Codex (CLI, IDE extension, desktop app) | `~/.codex/sessions/` | ✅ new in 0.26 |
+| Codex (CLI, IDE extension, desktop app) | `~/.codex/sessions/` | ✅ |
 | Cursor | — | planned |
 
 `vir init` asks which agents you use and pre-checks the ones it finds. To add
@@ -103,15 +104,17 @@ Things to know about Codex:
 
 ## What it does
 
-Vir reads transcripts from `~/.claude/projects`, filters out the noise,
-classifies what survives with Haiku, and distills durable knowledge with
-Sonnet. Notes are typed: patterns, gotchas, decisions, tools. Three input
-sources feed one vault:
+Vir reads your agents' session transcripts, filters out the noise, classifies
+what survives with Haiku, and distills durable knowledge with Haiku or Sonnet
+([hybrid routing](#hybrid-routing)). Notes are typed: patterns, gotchas,
+decisions, tools. Four kinds of input feed one vault:
 
-- **Claude Code sessions.** Retroactive: months of existing history become
+- **Claude Code and Codex sessions.** Retroactive: months of existing history become
   notes in one run.
 - **Web articles** clipped to a folder, e.g. via Obsidian Web Clipper.
 - **PDFs and papers.**
+- **Notes from other apps:** Muninn meeting notes and saved links, copied in by
+  `vir ingest` with no model call.
 
 Everything embeds into one vector space (Ollama, optional, TF-IDF fallback).
 `vir query "<question>"` searches it and synthesizes an answer. An MCP server
@@ -124,7 +127,7 @@ exist (`~/.codex/AGENTS.md`, project roots), with a diff and your confirmation.
   <img src="assets/demo.gif" width="800" alt="vir distilling Claude Code sessions into notes in an Obsidian vault">
 </p>
 
-New in 0.25: `vir connect` finds a lesson you keep re-learning across sessions
+`vir connect` finds a lesson you keep re-learning across sessions
 and proposes it as a rule, quoting each note it came from. You review it, and
 `vir sync-claude` adds it to CLAUDE.md only with a yes for that rule.
 
@@ -133,7 +136,7 @@ and proposes it as a rule, quoting each note it came from. You review it, and
 </p>
 
 ```
-Claude Code sessions
+Claude Code / Codex sessions
       ↓
      vir
       ↓
@@ -283,7 +286,7 @@ The LLM Wiki space has grown fast. Honest comparison:
 | Language                          | TypeScript / Node            | Python                        | Python                                   | Cross-platform desktop    |
 | Distribution                      | `npm install -g`             | Local app + hosted SaaS       | `git clone` + python                     | Desktop app installer     |
 | Obsidian integration              | Native (sidebar plugin)      | Markdown output               | Outputs to vault                         | Own UI, no Obsidian       |
-| Input sources                     | Claude Code, Codex, web clips, PDFs | PDFs, docs upload             | Claude Code, Cursor, Cline, Codex, Gemini | Documents, mixed sources  |
+| Input sources                     | Claude Code, Codex, web clips, PDFs, other apps | PDFs, docs upload             | Claude Code, Cursor, Cline, Codex, Gemini | Documents, mixed sources  |
 | Retroactive on existing sessions  | ✓                            | n/a                           | from install forward                     | n/a                       |
 | MCP server                        | ✓                            | ✓                             | ✓                                        | ✓                         |
 | License                           | MIT                          | open source + hosted commercial | MIT                                    | open source               |
@@ -416,17 +419,19 @@ version that doesn't know one of the switched-off features makes the call
 fail with an "update Codex" message rather than run with tools vir hasn't
 checked.
 
-### Real cost shape (measured on 226 historical sessions via Kie)
+### Measured cost
 
-| Metric | Sonnet | Haiku |
-|---|---|---|
-| Median session | $0.07 | $0.025 |
-| p90 session | $0.20 | $0.07 |
-| Long-tail outliers (5-hour epics) | $0.25-$0.30 | $0.08-$0.10 |
-| 226-session backfill | ~$21 | ~$7 |
+One distill call on the Anthropic API, from my own `cost.log` (June to
+September 2026):
 
-Costs assume Kie.ai pricing (~28% of Anthropic direct). Multiply by ~3.5x for
-Anthropic direct rates.
+| Model | Calls | Median | p90 |
+|---|---|---|---|
+| Haiku 4.5 | 39 | $0.04 | $0.10 |
+| Sonnet 5 | 39 | $0.35 | $0.72 |
+
+The classify call before it adds about half a cent. Haiku 5.5, the default since
+0.27, lists at a tenth of Haiku 4.5's price per token, so routine sessions should
+cost less than this. Kie.ai charges about 28% of Anthropic's price.
 
 ### What drives cost
 
@@ -446,7 +451,7 @@ from ~217k to ~95k tokens without dropping signal.
 
 ### Hybrid routing
 
-Haiku is ~3x cheaper than Sonnet and captures equal-or-more concrete detail
+Haiku is much cheaper than Sonnet and captures equal-or-more concrete detail
 on routine and tool-heavy sessions. Calibration showed it only misses
 higher-order architectural lessons on decision-heavy and very large sessions.
 Hybrid routing exploits that. When `models.distillFast` is set, each session
@@ -531,21 +536,22 @@ with your distro, init system, and Node version.
 | `vir prune`                 | free  | Dry run: agent-derived notes to demote    |
 | `vir prune --apply`         | free  | Demote them to `.rejected/` (never deletes) |
 | `vir prune --restore`       | free  | Put pruned notes back (not rejected ones) |
+| `vir calibrate <sessionId>` | $$    | Distill one session to stdout to compare models; writes nothing (`--model`) |
 | `vir sync-claude`           | free  | Inject top knowledge into CLAUDE.md (and existing AGENTS.md; `--no-agents`, `--agents-only`; `--backfill-lessons` is a cheap paid step for older gotchas) |
 | `vir embed`                 | free  | Generate embeddings for semantic search   |
 | `vir embed --setup`         | free  | Install the local embedding provider (no Ollama needed) |
 | `vir schedule install`      | free  | Register the background daemon            |
 | `vir status`                | free  | Knowledge base breakdown + daemon status  |
 | `vir ui`                    | free  | Local page: a map of what vir is connected to, projects waiting for a decision, recent activity |
-| `vir doctor`                | cheap | 15 install/config checks                  |
+| `vir doctor`                | cheap | Install and config checks                 |
 | `vir notifications`         | free  | Allow vir's macOS notifications + send a test |
 | `vir reconcile`             | $$    | Retry sessions that failed, cache-bypassed |
 | `vir reconcile --not-kept`  | $$    | Retry sessions dropped before 0.44.2      |
-| `vir mcp install`           | free  | Register the MCP server with Claude Code  |
+| `vir mcp install`           | free  | Register the MCP server with Claude Code (`--target codex` prints the Codex config) |
 
 Most commands take `--dry-run`, `--yes`, or `--json` where they make sense;
-run `vir <command> --help` for the full flag list. `vir query --json` and
-`vir doctor --json` are the machine contracts the
+run `vir <command> --help` for the full flag list. `vir query --json`,
+`vir doctor --json` and `vir review --json` are the machine contracts the
 [vir-obsidian](https://github.com/djolex999/vir-obsidian) plugin consumes.
 
 ## Daily journal
@@ -558,34 +564,6 @@ directly and makes no LLM calls, so it's free and gives the same file every
 time for the same input.
 
 ```markdown
-## Docs drift
-
-`vir drift [path]` checks a repo's docs against its code and lists only what
-no longer matches. It reads the root `CLAUDE.md` (in a worktree, where
-CLAUDE.md is usually gitignored, the main checkout's copy, labelled as such),
-every nested `CLAUDE.md`, and the root README; `--doc <file>` adds more. Each
-doc is checked on its own, deterministically, with no LLM calls:
-
-- **Paths** in code spans, directory trees and relative links. A path whose
-  first folder isn't in the repo is about something else (the vault, `~`) and
-  is skipped, not reported. A file git recorded as renamed shows as changed,
-  with its new path.
-- **npm scripts**, the **package manager** (a doc that says `pnpm` in a repo
-  locked with `package-lock.json`), **dependencies** named in a Stack list or
-  installed with `npm install`.
-- **CLI commands and flags** of the repo's own `bin`, read from its
-  commander setup.
-- **Env vars** written as `process.env.X`, `$X` or `X=`, against the code and
-  any `.env.example` (real `.env` files are never read).
-
-Findings come grouped per doc as stale (the doc says it, the code has none) or
-changed (the doc says X, the code has Y), plus one undocumented list: source
-modules and CLI commands no doc mentions. With nothing to report it prints
-"No drift detected". The report goes to `vault/vir/drift/<project>.md` and a
-dated copy to `drift/<project>/YYYY-MM-DD.md` (Europe/Belgrade date; `--tz`
-changes it); `--report <file>` writes one more copy wherever you want. Agents
-can ask mid-session through the read-only `vir_drift` MCP tool.
-
 ## my-app
 
 2 sessions
@@ -633,6 +611,34 @@ Limits: Claude Code sessions only (not Codex yet). Commits made with
 `git commit -q`, merges, rebases and commits outside an agent session aren't
 seen. Work finished outside a session keeps carrying until the 7-day limit.
 
+## Docs drift
+
+`vir drift [path]` checks a repo's docs against its code and lists only what
+no longer matches. It reads the root `CLAUDE.md` (in a worktree, where
+CLAUDE.md is usually gitignored, the main checkout's copy, labelled as such),
+every nested `CLAUDE.md`, and the root README; `--doc <file>` adds more. Each
+doc is checked on its own, deterministically, with no LLM calls:
+
+- **Paths** in code spans, directory trees and relative links. A path whose
+  first folder isn't in the repo is about something else (the vault, `~`) and
+  is skipped, not reported. A file git recorded as renamed shows as changed,
+  with its new path.
+- **npm scripts**, the **package manager** (a doc that says `pnpm` in a repo
+  locked with `package-lock.json`), **dependencies** named in a Stack list or
+  installed with `npm install`.
+- **CLI commands and flags** of the repo's own `bin`, read from its
+  commander setup.
+- **Env vars** written as `process.env.X`, `$X` or `X=`, against the code and
+  any `.env.example` (real `.env` files are never read).
+
+Findings come grouped per doc as stale (the doc says it, the code has none) or
+changed (the doc says X, the code has Y), plus one undocumented list: source
+modules and CLI commands no doc mentions. With nothing to report it prints
+"No drift detected". The report goes to `vault/vir/drift/<project>.md` and a
+dated copy to `drift/<project>/YYYY-MM-DD.md` (Europe/Belgrade date; `--tz`
+changes it); `--report <file>` writes one more copy wherever you want. Agents
+can ask mid-session through the read-only `vir_drift` MCP tool.
+
 ## Use vir from any agent (skill)
 
 vir ships an [Agent Skills](https://agentskills.io) skill that teaches Claude
@@ -673,9 +679,9 @@ Restart the agent. The vault is now queryable mid-session via seven tools:
 `vir_query`, `vir_status`, `vir_recent_notes`, `vir_recent_articles`,
 `vir_project_summary`, `vir_compose`, and `vir_drift` (is this repo's
 CLAUDE.md still accurate?). `vir_query` takes a `type` filter
-(`session` | `article` | `topic` | `pdf` | `all`). Human-verified notes
-(approved via `vir review`) get a +0.2 score boost; pass `verified_only: true`
-to see only those. The server never writes the vault. `vir_query` is the one tool
+(`session` | `article` | `topic` | `pdf` | `meeting` | `capture` | `all`).
+Human-verified notes (approved via `vir review`) win near-ties; pass
+`verified_only: true` to see only those. The server never writes the vault. `vir_query` is the one tool
 that spends tokens: it synthesizes an answer with your provider, and
 `synthesize: false` returns just the matching notes.
 
@@ -727,14 +733,19 @@ Located at `~/.vir/config.json`.
 | ------------------- | --------------------------- | ---------------------------------------------------------- |
 | `vaultPath`         | (required)                  | Absolute path to your notes folder (Obsidian vault optional) |
 | `outputDir`         | `vir`                       | Subdir inside vault                                        |
-| `claudeProjectsDir` | `~/.claude/projects`        | Claude Code sessions                                       |
+| `topicsDir`         | `topics`                    | Subfolder for `vir compose` pages                          |
+| `claudeProjectsDir` | (set by `vir init`)         | Claude Code sessions, usually `~/.claude/projects`. Unset → not read |
+| `codexSessionsDir`  | (set by `vir init`)         | Codex sessions, usually `~/.codex/sessions`. Unset → not read. One of the two is required |
 | `cadenceHours`      | `3`                         | Daemon run frequency (hours)                               |
-| `provider`          | `anthropic`                 | `anthropic` \| `claude-cli` (subscription, keyless) \| `kie` |
+| `provider`          | `anthropic`                 | `anthropic` \| `claude-cli` (subscription, keyless) \| `codex-cli` (ChatGPT plan, experimental) \| `kie` |
 | `anthropicApiKey`   | (unset)                     | Required if `provider=anthropic`                           |
 | `kieApiKey`         | (unset)                     | Required if `provider=kie`                                 |
+| `kieTopUpTier`      | `standard`                  | `high` applies Kie's 10% bonus-credit discount to cost records |
 | `filterThreshold`   | `0.4`                       | Heuristic pre-filter (0..1)                                |
 | `articlesDir`       | (unset)                     | Folder of clipped articles. Unset → article ingestion off  |
 | `pdfsDir`           | (unset)                     | Folder of PDFs. Unset → PDF ingestion off                  |
+| `distillArticles`   | `true`                      | Turn article distilling off without unsetting `articlesDir` |
+| `distillPdfs`       | `true`                      | Turn PDF distilling off without unsetting `pdfsDir`        |
 | `workflowTranscripts` | `exclude`                 | Workflow/sidechain transcripts: `exclude` \| `include`     |
 | `agentTranscripts`  | `exclude`                   | Headless SDK agent transcripts: `exclude` \| `include`     |
 | `projects`          | (unset)                     | Per-project `include`/`exclude` map; absent = undecided. Temp and scratch folders share one project, `temp-folders`, excluded unless you include it |
@@ -744,6 +755,8 @@ Located at `~/.vir/config.json`.
 | `checkTranscripts` | `false`                     | After each daemon pass, run `vir audit --transcript` on the oldest unchecked notes |
 | `checkTranscriptsPerRun` | `20`                   | Notes checked per daemon pass when `checkTranscripts` is on |
 | `embeddingProvider` | (unset)                     | `ollama` \| `local` \| `none`; unset = auto-detect         |
+| `connectMaxCandidates` | `10`                     | Most model calls one `vir connect` run may make            |
+| `notifications`     | `true`                      | Desktop notifications from the daemon                      |
 | `models.classify`   | `claude-haiku-5-5`          | Classify model (Kie keeps Haiku 4.5)                       |
 | `models.distill`    | `claude-sonnet-5`           | Distill model for decision-heavy and large sessions        |
 | `models.distillFast`| (unset)                     | Cheap model for routine sessions; set → hybrid routing on  |
@@ -765,11 +778,13 @@ vault/vir/
   meetings/      # notes handed over by vir ingest (Muninn)
   captures/      # saved links and notes from other apps (vir ingest)
   topics/        # synthesized topic pages (vir compose)
+  insights/      # rules proposed by vir connect; searched once accepted
   projects/      # cross-session project summaries
   summaries/     # weekly/monthly period summaries (derived, never indexed)
   journal/       # daily work journal, YYYY-MM-DD.md (vir journal; never indexed)
   drift/         # docs-vs-code reports per project (vir drift; never indexed)
   archived/      # deduplicated notes (kept, never deleted)
+  .rejected/     # rejected and pruned notes, recoverable
 ```
 
 ## State & logs
@@ -800,11 +815,11 @@ improvements. Delete it any time; disable it with `"logQueries": false` in
 |                |                                           |
 | -------------- | ----------------------------------------- |
 | Version        | 0.45.1                                    |
-| Tests          | 1858 passing                              |
+| Tests          | 1932 passing                              |
 | Platforms      | macOS (launchd), Linux (systemd/cron)     |
 | Node           | 20+                                       |
-| First-run cost | $1 to $5 (Kie.ai optional, ~72% cheaper)  |
-| Ongoing cost   | ~$0.05 per run                            |
+| First-run cost | Depends on your history; `vir run --dry-run` estimates it for free |
+| Ongoing cost   | About $0.04 per routine session on the Anthropic API; subscription quota on `claude-cli` |
 
 ## Roadmap
 
@@ -814,7 +829,7 @@ Shipped:
 - [x] Active learning: `vir review`, verified notes boosted in retrieval
 - [x] Web article ingestion (a clipped-markdown folder → same vault)
 - [x] PDF and paper ingestion
-- [x] Obsidian plugin: [vir-obsidian](https://github.com/djolex999/vir-obsidian), sidebar queries against the vault
+- [x] Obsidian plugin: [vir-obsidian](https://github.com/djolex999/vir-obsidian), search, related notes and review in the sidebar
 - [x] Topic synthesis: `vir compose` builds topic pages from related notes
 - [x] Transcript filtering: workflow, sidechain, and SDK-agent transcripts detected and skipped by default
 - [x] Project triage: `vir projects`, per-project include/exclude with pending-cost estimates
@@ -824,6 +839,9 @@ Shipped:
 - [x] Recurring lessons become reviewed rules: `vir connect` (0.25.0)
 - [x] Codex sessions, and a keyless `codex-cli` provider (0.26.0)
 - [x] Daily work journal from transcripts, no LLM calls: `vir journal` (0.30.0)
+- [x] Docs drift report, no LLM calls: `vir drift`
+- [x] Meeting notes and captures from other apps: `vir ingest` (captures in 0.42.0)
+- [x] A local page showing what vir is connected to: `vir ui` (0.44.0)
 
 Not built:
 

@@ -35,6 +35,9 @@ CI runs it on every push.
   same picture for the share card with the counts typed in: change both together.
 - `src/lib/motion.ts` — runs every canvas: only on screen, only in a visible tab,
   one still frame when motion is off.
+- `src/content/docs/docs/` — the Starlight pages. `changelog.md` is **generated** by
+  `scripts/sync-changelog.mjs` on every build; edit `../CHANGELOG.md` instead.
+- `src/pages/changelog.xml.ts` — the release RSS feed, parsed from the same file.
 
 ## Motion
 
@@ -43,9 +46,6 @@ before first paint only when scripts run and motion is allowed; it hides a `.seq
 block until it scrolls into view and gets `.play`. So no-JS, reduced motion and the
 pause button in the nav (`data-motion="off"`) all show complete content. New
 animations must follow the same rule.
-- `src/content/docs/docs/` — the Starlight pages. `changelog.md` is **generated** by
-  `scripts/sync-changelog.mjs` on every build; edit `../CHANGELOG.md` instead.
-- `src/pages/changelog.xml.ts` — the release RSS feed, parsed from the same file.
 
 ## Keeping the numbers honest
 

@@ -74,7 +74,8 @@ excluded (`n` per class says how many counted), never scored 0.
 Arm differences carry a paired bootstrap 95% CI over per-query differences
 (2000 rounds, seeded). A CI that crosses zero is reported as no detectable
 difference; arms are not ranked on it. Baseline is `nomic-mmr`, production's
-own configuration.
+configuration until 0.27.0 turned MMR off by default. It stays the baseline so runs
+remain comparable; `nomic` is what ships now.
 
 The run record carries git SHA and dirty flag, K, seed, hashes of the query
 set, label file and rubric, spot-check agreement, per-arm corpus sizes and
@@ -191,4 +192,21 @@ npm run distill:ab -- grading-set [--seed N]
 npm run distill:ab -- judge
 npm run distill:grade
 npm run distill:ab -- report
+npm run distill:quick                    # 5-minute forced choice on note tops, 15 pairs
+npm run distill:ab -- quick-report       # unblind the quick test
+```
+
+## Memory index trial (`eval/memoryTrial/`)
+
+Puts vir's lessons in Claude Code's own `MEMORY.md` for a few projects and counts
+whether agents use them. Running since 2026-12-24; ends at 60 sessions or on
+2027-01-21. Design: `docs/superpowers/specs/2026-12-24-memory-index-trial-design.md`.
+Unlike the rest of `eval/`, `apply` and `remove` edit real files (it backs up
+`MEMORY.md` first). Data stays in `~/.vir/eval/memory-trial/`.
+
+```
+npm run memory-trial -- plan <project> [--refresh]   # write the lessons to a file you can trim
+npm run memory-trial -- apply <project>              # add them to the project's MEMORY.md
+npm run memory-trial -- report                       # count sessions and uses, print the decision
+npm run memory-trial -- remove <project>             # take everything out again
 ```
