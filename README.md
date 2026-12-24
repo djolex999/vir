@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/graph.png" width="900" alt="Obsidian graph view of a vault distilled by vir: session notes, articles, PDFs, and topic pages, cross-linked">
+  <img src="docs/graph.png" width="900" alt="Graph of the author's vault: a dense, cross-linked core of notes from coding sessions, with saved links and meeting notes in their own clusters around it">
 </p>
 
 <!--
@@ -31,9 +31,10 @@ developer-tools, mcp, local-first, cross-platform, llm-wiki
   <a href="https://ko-fi.com/djmarkovic"><img src="https://img.shields.io/badge/Ko--fi-support%20vir-FF5E5B?logo=ko-fi&logoColor=white" alt="Support vir on Ko-fi"></a>
 </p>
 
-That graph is my vault. Every node is a plain markdown file that vir wrote by
-reading my Claude Code transcripts. It lives in Obsidian next to my own notes.
-There is no server, no account, no export step. Uninstall vir tomorrow and the
+That graph is my vault in December 2026. Every purple dot is a plain markdown
+file that vir wrote by reading my coding sessions. Saved links and meeting notes
+come in from other apps and keep to their own clusters. It all lives in Obsidian
+next to my own notes. There is no server, no account, no export step. Uninstall vir tomorrow and the
 vault stays yours.
 
 ## Two numbers
@@ -41,6 +42,10 @@ vault stays yours.
 **151 notes.** Claude Code deletes transcripts after about 30 days. For 151 of
 the 488 notes in my vault, the session behind them is already gone from disk.
 The decisions and gotchas inside would otherwise be gone too.
+
+<p align="center">
+  <img src="docs/transcripts.png" width="800" alt="6,765 transcripts drawn as dots in a whirlpool: 4,880 subagent, workflow and headless runs skipped, 572 from projects left out, 512 gave no note, 801 became notes">
+</p>
 
 **6,765 transcripts, 801 notes.** Of the 6,765 transcripts vir has seen on my
 machine, 4,880 were subagent runs, workflow phases or headless agents, skipped by
@@ -124,7 +129,7 @@ notes back into your CLAUDE.md files, and into AGENTS.md files that already
 exist (`~/.codex/AGENTS.md`, project roots), with a diff and your confirmation.
 
 <p align="center">
-  <img src="assets/demo.gif" width="800" alt="vir distilling Claude Code sessions into notes in an Obsidian vault">
+  <img src="assets/demo.gif" width="800" alt="vir query answers &quot;what did we learn about npm publish failing?&quot; from past sessions and lists the notes it used">
 </p>
 
 `vir connect` finds a lesson you keep re-learning across sessions
@@ -337,6 +342,7 @@ Example query against the distilled vault:
 $ vir query "what gotchas should I know about my auth implementation"
 ```
 
+```text
 Based on the notes, here are the key auth gotchas:
 
 JWT dual-token setup needs silent refresh on mount. Access tokens
@@ -354,6 +360,7 @@ Logout must clear both the access token cookie and the refresh
 token. Clearing only one leaves the session partially alive.
 
 sources 4 · via embedding · searched 126
+```
 
 ## Prerequisites
 
@@ -553,6 +560,21 @@ Most commands take `--dry-run`, `--yes`, or `--json` where they make sense;
 run `vir <command> --help` for the full flag list. `vir query --json`,
 `vir doctor --json` and `vir review --json` are the machine contracts the
 [vir-obsidian](https://github.com/djolex999/vir-obsidian) plugin consumes.
+
+## See what vir is connected to
+
+`vir ui` writes one local page and opens it: a map from your sessions to your
+notes to the agent that reads them. Pick a stop to see its state, what that
+means for you and the command that fixes it. Below the map are the projects
+waiting for your decision, with the sessions closest to deletion first, then
+recent notes and queries.
+
+<p align="center">
+  <img src="docs/vir-ui.png" width="800" alt="The vir ui page: Claude Code and Codex lead through background runs, provider and vault to embeddings and MCP. Embeddings is marked broken, with the fix: ollama serve">
+</p>
+
+The page is `~/.vir/ui.html`, readable only by you. It has no JavaScript, makes
+no network requests and never calls a model.
 
 ## Daily journal
 

@@ -33,7 +33,18 @@ The architectural conventions this codebase follows:
 [docs/architecture/architecture.md](docs/architecture/architecture.md) maps
 how the pieces fit together.
 
-## Regenerating the demo GIF
+## Regenerating the README images
+
+The still images (`docs/graph.png`, `docs/transcripts.png`, `docs/vir-ui.png`)
+are drawn from your own vault, with no note titles or project names in them:
+
+```bash
+vir ui --no-open
+cd site && node scripts/build-readme-images.mjs   # Node 22.18+, Google Chrome
+```
+
+`docs/transcripts.png` takes its counts from `NUMBERS` in `site/src/consts.ts`.
+When those change, update "Two numbers" in the README too.
 
 The demo GIF in the README is generated with
 [vhs](https://github.com/charmbracelet/vhs) from `demo.tape`:
@@ -44,6 +55,9 @@ vhs demo.tape
 git add assets/demo.gif
 git commit -m "docs: regenerate demo GIF"
 ```
+
+It runs one real `vir query` against your vault, so check the answer and the
+note names in the recording before you commit it.
 
 Edit `demo.tape` to change the recorded commands or timing, then regenerate.
 Don't hand-edit the GIF — overwrite it cleanly each time so it doesn't
