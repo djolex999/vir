@@ -22,3 +22,7 @@ export const USEFULNESS_DIR = join(EVAL_DIR, "usefulness");
 export const USEFULNESS_QUESTIONS_PATH = join(USEFULNESS_DIR, "questions.json");
 export const USEFULNESS_CACHE_DIR = join(USEFULNESS_DIR, "cache");
 export const USEFULNESS_RUNS_DIR = join(USEFULNESS_DIR, "runs");
+
+// Memory index trial (docs/superpowers/specs/2026-12-24-memory-index-trial-design.md).
+// Plan files hold lesson text and the report quotes transcripts.
+export const MEMORY_TRIAL_DIR = join(EVAL_DIR, "memory-trial");

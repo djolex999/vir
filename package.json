@@ -55,7 +55,8 @@
     "eval:analyze": "uv run --project eval/analysis --quiet vir-eval-analysis",
     "distill:ab": "npm run eval:build --silent && node eval/dist/eval/distill/main.js",
     "distill:grade": "npm run eval:build --silent && node eval/dist/eval/distill/main.js grade",
-    "distill:quick": "npm run eval:build --silent && node eval/dist/eval/distill/main.js quick"
+    "distill:quick": "npm run eval:build --silent && node eval/dist/eval/distill/main.js quick",
+    "memory-trial": "npm run eval:build --silent && node eval/dist/eval/memoryTrial/main.js"
   },
   "engines": {
     "node": ">=20"
