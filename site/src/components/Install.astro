@@ -1,29 +1,33 @@
 ---
+import Section from "./Section.astro";
 import CopyCommand from "./CopyCommand.astro";
 import { INSTALL_CMD } from "../consts";
+const steps = [
+  { cmd: INSTALL_CMD, text: "Needs Node 20 or newer, and Claude Code or Codex." },
+  { cmd: "vir init", text: "Asks which agents you use, which provider, and where the notes go." },
+  { cmd: "vir run", text: "Reads your sessions once and writes the notes. It asks first if there are more than 20." },
+  { cmd: "vir schedule install", text: "When you like what you see, this keeps it going in the background." },
+];
 ---
-<section id="install" class="section container">
-  <p class="reveal font-display text-[1.6rem] text-ink-muted md:text-[2rem]">Claude Code forgets. Your vault doesn't.</p>
-  <h2 class="reveal mt-3 font-display text-4xl leading-tight md:text-5xl">Install.</h2>
-  <div class="reveal mt-10 flex flex-col items-start gap-3">
-    <CopyCommand command={INSTALL_CMD} />
-    <CopyCommand command="vir init" />
-    <CopyCommand command="vir run" />
-  </div>
-  <p class="prose reveal mt-8 text-[0.95rem] text-ink-muted">
-    <code class="font-mono text-ink">vir init</code> is a wizard: provider, models, vault path.{" "}
-    <code class="font-mono text-ink">vir run</code> does one pass over your sessions and writes notes. When you like the output,{" "}
-    <code class="font-mono text-ink">vir schedule install</code> registers a daemon that keeps the vault current.
-  </p>
-  <p class="prose reveal mt-4 text-[0.95rem] text-ink-muted">Full setup, configuration, and every command: <a href="/docs/">the docs</a>.</p>
-  <p class="eyebrow reveal mt-6">macOS or Linux · Node 20+ · Claude Code or Codex · Obsidian optional — the output is plain markdown either way</p>
-
-  <div class="reveal mt-14 max-w-[62ch] border border-rule p-6 md:p-7">
-    <p class="eyebrow">What actually leaves your machine</p>
-    <p class="mt-3 text-[0.95rem] text-ink-muted">
-      Transcripts are classified and distilled by an LLM, so their content goes to whichever provider you
-      configure — including your Claude subscription via the claude-cli provider. Nothing else leaves the
-      machine: no server, no account, no telemetry. Embeddings are local (built-in or Ollama) or TF-IDF.
+<Section id="install" title="Install.">
+  <p class="lead" slot="lead">Four commands. The full setup is in <a class="link" href="/docs/getting-started/">Getting started</a>.</p>
+  <ol class="inst">
+    {steps.map((s) => (<li><CopyCommand command={s.cmd} /><p>{s.text}</p></li>))}
+  </ol>
+  <div class="leaves">
+    <h3>What leaves your machine</h3>
+    <p>
+      The text of your sessions goes to the model provider you choose, with API keys, paths and emails
+      stripped first. The stripping is pattern-based and can miss things, so exclude projects you wouldn’t send.
+      Nothing else leaves: no server, no account, no telemetry. <a class="link" href="/docs/privacy/">Privacy in detail</a>
     </p>
   </div>
-</section>
+</Section>
+
+<style>
+  .inst { display: grid; gap: 1.5rem; }
+  .inst li { min-width: 0; }
+  .inst p { margin-top: 0.45rem; color: var(--muted); }
+  .leaves { margin-top: 2.5rem; padding: 1.5rem; border-radius: 12px; background: var(--soft); }
+  .leaves p { margin-top: 0.4rem; color: var(--muted); }
+</style>

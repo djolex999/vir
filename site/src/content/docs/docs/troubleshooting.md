@@ -6,10 +6,13 @@ description: Start with vir doctor. Then the failures people actually hit.
 ## Start here
 
 ```bash
-vir doctor
+vir ui       # a page: what is connected, what is broken, the command that fixes it
+vir doctor   # the full list of checks, in the terminal
 ```
 
-Twelve checks always run, plus one session check per agent you configured: config validity, a live API-key probe (`codex login status` on `codex-cli`), vault path, output directory, session discovery (Claude Code and/or Codex), project decisions, agent-transcript detection, the SQLite database, daemon state, the query log, Ollama, the embedding provider, and the `claude` binary. Up to seven more appear when they apply: MCP registration (when `claude` is installed), provider preflight, backups, distill failures, pruned notes, the claude-cli limit pattern, and notifications. Three states each — ok, warn, fail — and a non-zero exit on any hard failure.
+`vir ui` writes one local file, `~/.vir/ui.html`, with no JavaScript and no network requests, and never calls a model. The rest of this section is about `vir doctor`.
+
+Twelve checks always run, plus one session check per agent you configured: config validity, a live API-key probe (`codex login status` on `codex-cli`), vault path, output directory, session discovery (Claude Code and/or Codex), project decisions, agent-transcript detection, the SQLite database, daemon state, the query log, Ollama, the embedding provider, and the `claude` binary. Up to eight more appear when they apply: MCP registration (when `claude` is installed), provider preflight, backups, distill failures, sessions that weren't kept in the last 30 days, pruned notes, the claude-cli limit pattern, and notifications. Three states each — ok, warn, fail — and a non-zero exit on any hard failure.
 
 One of them is time-sensitive and easy to miss: **project decisions**. Transcripts from a project you haven't included or excluded sit as `project-pending` and are never distilled — and Claude Code prunes them at around 30 days. Doctor tells you the age of the oldest one, because past that point the decision is moot.
 
@@ -29,6 +32,12 @@ Different from `(no provider)`. The provider was detected but calls failed — O
 
 **Query results mention excluded mismatched notes.**
 Vectors from two different embedding models exist in the vault. `vir embed --force` re-embeds everything with the current provider; it states the count first.
+
+**Useful sessions got no note.**
+Versions before 0.44.2 dropped too many and recorded no reason. `vir reconcile --not-kept --dry-run` lists the ones still on disk; run it without `--dry-run` to give them a second look, 25 at a time. For newer ones, `daemon.log` says why each was dropped.
+
+**Codex sessions are missing.**
+Older Codex sessions are compressed, and reading them needs Node 22.15 or newer. Check the Node your background job runs on too: it uses the one that was active at `vir schedule install`.
 
 **A session keeps failing.**
 After three consecutive failures it's parked. Fix the cause (usually the provider), then `vir reconcile --force`.

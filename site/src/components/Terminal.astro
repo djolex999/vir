@@ -1,15 +1,33 @@
 ---
+// Types its command, then prints. The text is complete in the HTML; the
+// animation only reveals it (see .seq in tokens.css).
 interface Line { kind: "cmd" | "out" | "dim" | "link"; text: string }
 interface Props { lines: Line[]; label: string }
 const { lines, label } = Astro.props;
+const CHAR_MS = 32;
+const cmd = lines.find((l) => l.kind === "cmd")?.text ?? "";
 ---
-<figure class="min-w-0 overflow-hidden border border-rule bg-code text-[0.72rem] sm:text-[0.82rem] leading-[1.65] text-[#e8e8f0]" aria-label={label}>
-  <div class="flex items-center gap-1.5 border-b border-white/10 px-3 py-2" aria-hidden="true">
-    <span class="h-2 w-2 rounded-full bg-white/20"></span>
-    <span class="h-2 w-2 rounded-full bg-white/20"></span>
-    <span class="h-2 w-2 rounded-full bg-white/20"></span>
-  </div>
-  <pre class="m-0 overflow-x-auto p-4 font-mono whitespace-pre-wrap [overflow-wrap:anywhere] [font-variant-ligatures:none]">{lines.map((l) => (
-    <span class:list={["block", l.kind === "dim" && "text-white/45", l.kind === "link" && "text-[#b7adff]", l.kind === "cmd" && "text-white"]}>{l.kind === "cmd" ? "$ " : ""}{l.text || "\u00a0"}</span>
+<figure class="term seq" aria-label={label}>
+  <pre>{lines.map((l, i) => (
+    l.kind === "cmd"
+      ? <span class="term-line term-cmd"><span class="sr-only">$ {l.text}</span><span aria-hidden="true">$ {[...l.text].map((c, n) => <span class="term-char" style={`--c:${n}`}>{c}</span>)}<span class="term-caret"></span></span></span>
+      : <span class:list={["term-line term-out", `term-${l.kind}`]} style={`--l:${i}`}>{l.text || "\u00a0"}</span>
   ))}</pre>
 </figure>
+
+<style define:vars={{ typed: `${cmd.length * CHAR_MS + 450}ms`, char: `${CHAR_MS}ms` }}>
+  .term { min-width: 0; border-radius: 12px; background: var(--code-bg); color: #e8e8f0; font-size: 0.8rem; line-height: 1.7; }
+  pre { padding: 1.25rem 1.35rem; font-family: var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; font-variant-ligatures: none; }
+  .term-line { display: block; }
+  .term-cmd { color: #fff; }
+  .term-dim { color: #a3a1b0; }
+  .term-link { color: #b7adff; }
+  .term-caret { display: inline-block; width: 0.55em; height: 1.1em; margin-left: 1px; vertical-align: text-bottom; background: #b7adff; opacity: 0; }
+  @media (min-width: 640px) { .term { font-size: 0.86rem; } }
+  :global(.anim) .term:not(.play) :is(.term-char, .term-out) { opacity: 0; }
+  :global(.anim) .term.play .term-char { animation: term-show 1ms linear both; animation-delay: calc(var(--c) * var(--char)); }
+  :global(.anim) .term.play .term-out { animation: term-show 1ms linear both; animation-delay: calc(var(--typed) + var(--l) * 70ms); }
+  :global(.anim) .term .term-caret { animation: term-blink 1s steps(2, jump-none) infinite; }
+  @keyframes term-show { from { opacity: 0; } }
+  @keyframes term-blink { from { opacity: 1; } to { opacity: 0; } }
+</style>

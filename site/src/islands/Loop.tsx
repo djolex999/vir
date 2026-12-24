@@ -1,6 +1,7 @@
-import { useId, useRef, useState } from "preact/hooks";
+import { useEffect, useId, useRef, useState } from "preact/hooks";
 import type { JSX } from "preact";
 import type { LoopNode } from "../consts";
+import { motionOn } from "../lib/motion";
 
 export type NavKey = "ArrowRight" | "ArrowLeft" | "Home" | "End";
 
@@ -21,76 +22,94 @@ function isNavKey(k: string): k is NavKey {
   return k === "ArrowRight" || k === "ArrowLeft" || k === "Home" || k === "End";
 }
 
+const STEP_MS = 4200;
+
 export function Loop({ nodes }: { nodes: LoopNode[] }) {
-  const [active, setActive] = useState<number | null>(null);
-  const [focused, setFocused] = useState(0);
+  const [active, setActive] = useState(0);
+  // Walks the loop by itself until the reader takes over.
+  const [auto, setAuto] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const taken = useRef(false);
   const panelId = useId();
 
+  useEffect(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    let seen = false;
+    const sync = () => setAuto(seen && !taken.current && motionOn());
+    const io = new IntersectionObserver(
+      ([e]) => {
+        seen = e?.isIntersecting ?? false;
+        sync();
+      },
+      { threshold: 0.4 },
+    );
+    io.observe(el);
+    document.addEventListener("vir:motion", sync);
+    return () => {
+      io.disconnect();
+      document.removeEventListener("vir:motion", sync);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!auto) return;
+    const timer = setInterval(() => {
+      if (!document.hidden) setActive((n) => (n + 1) % nodes.length);
+    }, STEP_MS);
+    return () => clearInterval(timer);
+  }, [auto, nodes.length]);
+
+  const take = (i: number) => {
+    taken.current = true;
+    setAuto(false);
+    setActive(i);
+  };
+
   const onKey = (e: JSX.TargetedKeyboardEvent<HTMLButtonElement>, i: number) => {
-    if (e.key === "Escape") {
-      setActive(null);
-      return;
-    }
     if (!isNavKey(e.key)) return;
     e.preventDefault();
     const n = nextIndex(i, e.key, nodes.length);
-    setFocused(n);
-    setActive(n);
+    take(n);
     refs.current[n]?.focus();
   };
 
-  const shown = active === null ? null : nodes[active];
+  const shown = nodes[active] ?? nodes[0];
+  if (!shown) return null;
 
   return (
-    <div className="loop">
-      <ol className="loop-ring" aria-label="The vir loop" role="group">
+    <div className="loop" ref={rootRef} data-auto={auto || undefined} style={{ "--step": `${STEP_MS}ms` }}>
+      <div role="tablist" aria-label="The vir loop" className="loop-track">
         {nodes.map((n, i) => (
-          <li key={n.id} className="loop-item">
-            <button
-              type="button"
-              ref={(el) => {
-                refs.current[i] = el;
-              }}
-              tabIndex={i === focused ? 0 : -1}
-              aria-expanded={active === i}
-              aria-controls={panelId}
-              data-active={active === i || undefined}
-              className="loop-node"
-              onMouseEnter={() => setActive(i)}
-              onFocus={() => {
-                setFocused(i);
-                setActive(i);
-              }}
-              onClick={() => setActive(i)}
-              onKeyDown={(e) => onKey(e, i)}
-            >
-              {n.label}
-            </button>
-            <span className="loop-arrow" aria-hidden="true">
-              →
-            </span>
-          </li>
+          <button
+            key={n.id}
+            type="button"
+            role="tab"
+            id={`${panelId}-${n.id}`}
+            aria-selected={i === active}
+            aria-controls={panelId}
+            tabIndex={i === active ? 0 : -1}
+            ref={(el) => {
+              refs.current[i] = el;
+            }}
+            className="loop-stop"
+            onClick={() => take(i)}
+            onKeyDown={(e) => onKey(e, i)}
+          >
+            <span className="loop-mark" aria-hidden="true" />
+            <span className="loop-label">{n.label}</span>
+          </button>
         ))}
-      </ol>
-      <svg className="loop-return" viewBox="0 0 1000 56" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M985 0 V40 H15 V4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="4 5" />
-        <path d="M8 12 L15 2 L22 12" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      </svg>
-      <div id={panelId} className="loop-panel" aria-live="polite">
-        {shown ? (
-          <>
-            <p className="loop-blurb">{shown.blurb}</p>
-            {shown.command && (
-              <code className="loop-cmd">
-                <span aria-hidden="true">$ </span>
-                {shown.command}
-              </code>
-            )}
-          </>
-        ) : (
-          <p className="loop-blurb loop-hint">Hover or tab through a step.</p>
-        )}
+        <svg className="loop-back" viewBox="0 0 1000 60" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M900 0 V26 Q900 46 880 46 H120 Q100 46 100 26 V4" vectorEffect="non-scaling-stroke" />
+        </svg>
+      </div>
+      <div id={panelId} role="tabpanel" aria-labelledby={`${panelId}-${shown.id}`} className="loop-panel">
+        <div key={shown.id} className="loop-say">
+          <p>{shown.blurb}</p>
+          {shown.command && <code>$ {shown.command}</code>}
+        </div>
       </div>
     </div>
   );

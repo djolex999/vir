@@ -3,142 +3,96 @@
 // (scripts/build-graph.mjs). No layout JS ships; the only client code is
 // the hover highlight below.
 import graph from "../data/graph.json";
-const CAT: Record<string, string> = { pattern: "#7c6af7", gotcha: "#5e8df4", decision: "#40b0f1", tool: "#22d3ee" };
-const pos = new Map(graph.nodes.map((n) => [n.id, n]));
-const titleId = "graph-title";
-const descId = "graph-desc";
+interface Node { cat: string; x: number; y: number; r: number; d: number; label?: string; href?: string; show?: boolean; side?: string }
+const nodes = graph.nodes as Node[];
+const links = graph.links as [number, number][];
+const TONE: Record<string, string> = { pattern: "4", gotcha: "3", decision: "2", tool: "1" };
+const cats = [["pattern", "Patterns"], ["gotcha", "Gotchas"], ["decision", "Decisions"], ["tool", "Tools"]] as const;
+// Grows from the middle outward.
+const delay = (n: Node) => Math.round(Math.hypot(n.x - graph.w / 2, n.y - graph.h / 2) * 1.6);
 ---
-<div class="graph" data-graph>
-  <svg viewBox={`0 0 ${graph.w} ${graph.h}`} class="graph-svg" role="img" aria-labelledby={`${titleId} ${descId}`}>
-    <title id={titleId}>{graph.nodes.length} notes from the author's vault</title>
-    <desc id={descId}>
-      A force-directed graph of {graph.nodes.length} of the {graph.total.notes} notes vir wrote,
-      connected by the links it derived between them. The most-connected notes are labelled;
-      each is listed below the graph.
-    </desc>
-    <g class="graph-links" aria-hidden="true" stroke="var(--graph-link)" stroke-opacity="0.22" stroke-width="1">
-      {graph.links.map(([a, b]) => {
-        const p = pos.get(a), q = pos.get(b);
-        return p && q ? <line x1={p.x} y1={p.y} x2={q.x} y2={q.y} data-a={a} data-b={b} /> : null;
+<div class="graph seq" data-graph>
+  <svg viewBox={`0 0 ${graph.w} ${graph.h}`} class="graph-svg" role="group" aria-label={`${nodes.length} linked notes from the author’s vault`}>
+    <g class="graph-links" aria-hidden="true">
+      {links.map(([a, b]) => {
+        const p = nodes[a], q = nodes[b];
+        return p && q ? <line x1={p.x} y1={p.y} x2={q.x} y2={q.y} data-a={a} data-b={b} pathLength="1" style={`--d:${Math.max(delay(p), delay(q)) + 150}ms`} /> : null;
       })}
     </g>
-    <g class="graph-nodes">
-      {graph.nodes.map((n, i) => (
-        <g
-          class="graph-node"
-          data-id={n.id}
-          data-shown={n.show || undefined}
-          style={`--d:${(i * 37) % 11}s`}
-          tabindex={n.show ? 0 : undefined}
-          aria-hidden={n.show ? undefined : "true"}
-          role={n.show ? "img" : undefined}
-          aria-label={n.show ? `${n.label} — ${n.d} links` : undefined}
-        >
-          <circle cx={n.x} cy={n.y} r={n.show ? n.r + 1.2 : n.r} fill={CAT[n.cat] ?? "#7c6af7"} />
-          {n.show && <title>{n.label}</title>}
-        </g>
-      ))}
-    </g>
+    {nodes.map((n, i) => {
+      const dot = <circle cx={n.x} cy={n.y} r={n.r} style={`fill:var(--note-${TONE[n.cat] ?? "4"});--d:${delay(n)}ms`} />;
+      return n.label && n.href ? ( <a class="graph-node graph-public" href={n.href} data-id={i} aria-label={`${n.label}, ${n.cat}, ${n.d} links`}>
+          {dot}
+          <circle class="graph-ring" cx={n.x} cy={n.y} r={n.r + 4} />
+        </a>
+      ) : (
+        <g class="graph-node" data-id={i} aria-hidden="true">{dot}</g>
+      );
+    })}
     <g class="graph-names" aria-hidden="true">
-      {graph.nodes.filter((n) => n.show).map((n) => (
-        <text
-          class="graph-name"
-          data-for={n.id}
-          x={n.side === "left" ? n.x - n.r - 7 : n.x + n.r + 7}
-          y={n.y + 3.5}
-          text-anchor={n.side === "left" ? "end" : "start"}
-        >{n.label.length > 30 ? `${n.label.slice(0, 29)}…` : n.label}</text>
+      {nodes.map((n, i) => n.show && (
+        <text data-id={i} x={n.side === "left" ? n.x - n.r - 9 : n.x + n.r + 9} y={n.y + 4.5} text-anchor={n.side === "left" ? "end" : "start"}>{n.label}</text>
       ))}
     </g>
   </svg>
-  <div class="graph-label" data-graph-label aria-live="polite"></div>
+  <ul class="graph-cats">
+    {cats.map(([id, name]) => (<li><span style={`background:var(--note-${TONE[id]})`} aria-hidden="true"></span>{name}</li>))}
+  </ul>
 </div>
-<ul class="graph-key">
-  {graph.nodes.filter((n) => n.show).sort((a, b) => (b.d ?? 0) - (a.d ?? 0)).map((n) => (
-    <li>
-      <span class="graph-key-dot" style={`background:${CAT[n.cat] ?? "#7c6af7"}`} aria-hidden="true"></span>
-      <span class="graph-key-name">{n.label}</span>
-      <span class="graph-key-meta">{n.cat} · {n.d} links</span>
-    </li>
-  ))}
-</ul>
 
 <style is:global>
-  .graph { position: relative; }
-  .graph-svg { display: block; width: 100%; height: auto; }
-  .graph-node circle { transform-box: fill-box; transform-origin: center; transition: opacity 200ms ease; cursor: default; }
-  .graph-node { outline: none; animation: graph-drift 9s ease-in-out infinite alternate; animation-delay: var(--d); }
-  .graph-node:focus-visible circle { stroke: var(--accent); stroke-width: 3; }
-  .graph-name {
-    font-family: var(--font-mono); font-size: 10.5px; fill: var(--ink);
-    paint-order: stroke; stroke: var(--card); stroke-width: 3.5px; stroke-linejoin: round;
-    pointer-events: none; transition: opacity 200ms ease;
-  }
-  .graph[data-active] .graph-name { opacity: 0.25; }
-  .graph[data-active] .graph-name[data-hot] { opacity: 1; }
-  .graph-links line { transition: stroke-opacity 200ms ease, stroke 200ms ease; }
-  .graph[data-active] .graph-node:not([data-hot]) circle { opacity: 0.25; }
-  .graph[data-active] .graph-links line:not([data-hot]) { stroke-opacity: 0.05; }
-  .graph[data-active] .graph-links line[data-hot] { stroke: var(--accent); stroke-opacity: 0.6; stroke-width: 1.5; }
-  .graph-label {
-    position: absolute; left: 0.75rem; bottom: 0.75rem; max-width: 60%;
-    font-family: var(--font-mono); font-size: 0.78rem; color: var(--ink);
-    background: var(--paper); border: 1px solid var(--rule); padding: 0.35rem 0.6rem; pointer-events: none;
-  }
-  .graph-label:empty { display: none; }
-  .graph-key {
-    list-style: none; margin: 1rem 0 0; padding: 0;
-    display: grid; gap: 0.4rem 1.5rem; grid-template-columns: 1fr;
-    font-family: var(--font-mono); font-size: 0.72rem; color: var(--ink-muted);
-  }
-  @media (min-width: 768px) { .graph-key { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  .graph-key li { display: flex; align-items: baseline; gap: 0.5rem; min-width: 0; }
-  .graph-key-dot { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; transform: translateY(-1px); }
-  .graph-key-name { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .graph-key-meta { flex: 0 0 auto; margin-left: auto; }
-  @keyframes graph-drift {
-    from { transform: translate(0, 0); }
-    to { transform: translate(3px, -2px); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .graph-node { animation: none; }
+  .graph-svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .graph-links line { stroke: var(--muted); stroke-opacity: 0.32; stroke-width: 1; transition: stroke-opacity 200ms, stroke 200ms; }
+  .graph-node circle { transform-box: fill-box; transform-origin: center; transition: opacity 200ms; }
+  .graph-public { cursor: pointer; outline: none; }
+  .graph-ring { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+  .graph-public:is(:hover, :focus-visible) .graph-ring { stroke: var(--accent); stroke-width: 4; }
+  .graph-names text { pointer-events: none; transition: opacity 200ms; font: 600 15px var(--font-sans); fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 5px; stroke-linejoin: round; }
+  .graph[data-active] .graph-names text:not([data-hot]) { opacity: 0.22; }
+  .graph[data-active] .graph-node:not([data-hot]) { opacity: 0.22; }
+  .graph[data-active] line:not([data-hot]) { stroke-opacity: 0.06; }
+  .graph[data-active] line[data-hot] { stroke: var(--accent); stroke-opacity: 0.9; }
+  .graph-cats { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin-top: 1rem; font-size: 0.92rem; color: var(--muted); }
+  .graph-cats li { display: flex; align-items: center; gap: 0.5rem; }
+  .graph-cats span { width: 10px; height: 10px; border-radius: 50%; }
+  .anim .graph:not(.play) :is(circle, line, text) { opacity: 0; }
+  .anim .graph.play circle { animation: node-pop 480ms cubic-bezier(0.2, 0.9, 0.3, 1.4) both; animation-delay: var(--d, 900ms); }
+  .anim .graph.play text { animation: node-fade 500ms ease-out 1100ms both; }
+  .anim .graph.play line { stroke-dasharray: 1; animation: link-draw 700ms ease-out both; animation-delay: var(--d); }
+  @keyframes node-pop { from { opacity: 0; transform: scale(0); } }
+  @keyframes node-fade { from { opacity: 0; } }
+  @keyframes link-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  @media (max-width: 767px) {
+    .graph-names { display: none; }
+    .graph-ring { stroke-width: 3; }
   }
 </style>
 
 <script>
   const root = document.querySelector<HTMLElement>("[data-graph]");
   if (root) {
-    const label = root.querySelector<HTMLElement>("[data-graph-label]");
-    const nodes = root.querySelectorAll<SVGGElement>(".graph-node");
+    const nodes = root.querySelectorAll<SVGElement>(".graph-node, .graph-names text");
     const lines = root.querySelectorAll<SVGLineElement>(".graph-links line");
-    const names = root.querySelectorAll<SVGTextElement>(".graph-name");
     const clear = () => {
       root.removeAttribute("data-active");
-      nodes.forEach((n) => n.removeAttribute("data-hot"));
-      lines.forEach((l) => l.removeAttribute("data-hot"));
-      names.forEach((t) => t.removeAttribute("data-hot"));
-      if (label) label.textContent = "";
+      root.querySelectorAll("[data-hot]").forEach((el) => el.removeAttribute("data-hot"));
     };
-    const hot = (id: string, text: string) => {
+    const hot = (id: string) => {
       clear();
       root.setAttribute("data-active", "");
       const near = new Set([id]);
       lines.forEach((l) => {
-        if (l.dataset.a === id || l.dataset.b === id) {
-          l.setAttribute("data-hot", "");
-          near.add(l.dataset.a ?? "");
-          near.add(l.dataset.b ?? "");
-        }
+        const { a = "", b = "" } = l.dataset;
+        if (a !== id && b !== id) return;
+        l.setAttribute("data-hot", "");
+        near.add(a).add(b);
       });
       nodes.forEach((n) => { if (near.has(n.dataset.id ?? "")) n.setAttribute("data-hot", ""); });
-      names.forEach((t) => { if (near.has(t.dataset.for ?? "")) t.setAttribute("data-hot", ""); });
-      if (label) label.textContent = text;
     };
-    nodes.forEach((n) => {
+    root.querySelectorAll<SVGElement>(".graph-node").forEach((n) => {
       const id = n.dataset.id ?? "";
-      const text = n.querySelector("title")?.textContent ?? id;
-      n.addEventListener("mouseenter", () => hot(id, text));
-      n.addEventListener("focus", () => hot(id, text));
+      n.addEventListener("mouseenter", () => hot(id));
+      n.addEventListener("focus", () => hot(id));
       n.addEventListener("mouseleave", clear);
       n.addEventListener("blur", clear);
     });

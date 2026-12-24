@@ -6,9 +6,10 @@ import tailwindcss from "@tailwindcss/vite";
 export default defineConfig({
   site: "https://virwiki.dev",
   output: "static",
+  devToolbar: { enabled: false },
   integrations: [
     starlight({
-      title: "vir docs",
+      title: "vir",
       description: "Karpathy's LLM Wiki, built from your Claude Code sessions. Plain markdown you own.",
       logo: { src: "./src/assets/logo.svg", alt: "vir" },
       favicon: "/favicon.svg",
@@ -17,8 +18,7 @@ export default defineConfig({
         { icon: "npm", label: "npm", href: "https://www.npmjs.com/package/@djolex999/vir-cli" },
       ],
       customCss: [
-        "@fontsource/instrument-serif",
-        "@fontsource-variable/inter",
+        "@fontsource-variable/inter/opsz.css",
         "@fontsource-variable/jetbrains-mono",
         "./src/styles/starlight.css",
       ],

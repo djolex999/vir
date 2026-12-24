@@ -56,7 +56,9 @@ export function NoteTabs({ notes }: { notes: SampleNote[] }) {
         </span>
       </div>
       <pre
+        key={note.category}
         id={`${base}-panel`}
+        tabIndex={0}
         role="tabpanel"
         aria-labelledby={`${base}-tab-${note.category}`}
         className="note-body"

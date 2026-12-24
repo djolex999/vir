@@ -1,6 +1,5 @@
 ---
-import "@fontsource/instrument-serif";
-import "@fontsource-variable/inter";
+import "@fontsource-variable/inter/opsz.css";
 import "@fontsource-variable/jetbrains-mono";
 import "../styles/tokens.css";
 import { SITE_URL, GITHUB_URL, VERSION } from "../consts";
@@ -52,39 +51,44 @@ const jsonLd = {
     <meta name="theme-color" content="#faf9f7" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0f0f14" media="(prefers-color-scheme: dark)" />
     <script is:inline>
-      try {
-        const t = localStorage.getItem("vir-theme");
-        if (t === "dark" || t === "light") document.documentElement.dataset.theme = t;
-      } catch {}
+      // Before first paint. "starlight-theme" is the docs' key, so a theme
+      // picked there holds here and the other way round.
+      (() => {
+        const root = document.documentElement;
+        const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+        const t = get("starlight-theme");
+        if (t === "dark" || t === "light") root.dataset.theme = t;
+        if (get("vir-motion") === "off") root.dataset.motion = "off";
+        else if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+          root.classList.add("anim");
+      })();
     </script>
     <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
   </head>
   <body class="bg-paper text-ink">
     <a
       href="#main"
-      class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:bg-paper focus:px-3 focus:py-2 focus:border focus:border-rule"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:bg-paper focus:px-3 focus:py-2 focus:border focus:border-rule focus:rounded-lg"
       >Skip to content</a
     >
     <slot />
     <script>
-      const els = document.querySelectorAll<HTMLElement>(".reveal");
-      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (reduce || !("IntersectionObserver" in window)) {
-        els.forEach((el) => el.classList.add("is-in"));
-      } else {
-        const io = new IntersectionObserver(
-          (entries) => {
-            for (const e of entries) {
-              if (e.isIntersecting) {
-                e.target.classList.add("is-in");
-                io.unobserve(e.target);
-              }
-            }
-          },
-          { rootMargin: "0px 0px -10% 0px" },
-        );
-        els.forEach((el) => io.observe(el));
-      }
+      // Plays each sequence once, when enough of it is on screen to follow.
+      const io = new IntersectionObserver(
+        (entries) => {
+          for (const e of entries) {
+            if (!e.isIntersecting) continue;
+            e.target.classList.add("play");
+            io.unobserve(e.target);
+          }
+        },
+        { rootMargin: "0px 0px -18% 0px" },
+      );
+      document.querySelectorAll(".seq").forEach((el) => io.observe(el));
+      // Motion paused halfway through: show everything that hasn't played yet.
+      document.addEventListener("vir:motion", () => {
+        if (document.documentElement.dataset.motion === "off") document.documentElement.classList.remove("anim");
+      });
     </script>
     <script is:inline defer src="/_vercel/insights/script.js"></script>
   </body>

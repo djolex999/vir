@@ -8,7 +8,7 @@ vir reads the transcripts Claude Code and Codex already keep on your disk and wr
 ## Prerequisites
 
 - macOS or Linux. Windows is not supported yet.
-- Node.js 20 or newer.
+- Node.js 20 or newer. Codex compresses its older sessions, and reading those needs Node 22.15 or newer.
 - Claude Code (sessions under `~/.claude/projects/`), Codex (sessions under `~/.codex/sessions/`), or both.
 - A folder for the notes. `vir init` suggests your Obsidian vault if it finds one, otherwise `~/notes`. The output is plain markdown either way; Obsidian is where the graph and the plugin live.
 - One distill provider (you choose during `vir init`):
@@ -42,7 +42,7 @@ This scans, filters, and prints a per-session estimate, then exits before any AP
 vir run
 ```
 
-vir asks for confirmation if more than 20 new sessions are queued. The first pass over a few months of history typically costs $1–$5 on the Anthropic API, or nothing on a Claude subscription.
+vir asks for confirmation if more than 20 new sessions are queued. What the first pass costs depends on your history, so trust the dry run over anyone else's figure; [measured costs](/docs/providers-and-cost/#measured-cost) are here for scale. On a Claude subscription there is no API bill.
 
 ## What you'll see
 
@@ -58,7 +58,9 @@ vir/
   tools/         # per-tool knowledge
 ```
 
-Every note has frontmatter (`topic`, `category`, `project`, `session_id`, `date`, `confidence`), wikilinks to its project and category, and a `## Related` section linking to its nearest neighbors. Open Obsidian's graph view — the notes are already connected.
+Every note has frontmatter (`topic`, `category`, `project`, `session_id`, `date`, `confidence`), wikilinks to its project and category, and a `## Related` section linking to its nearest neighbors. Open Obsidian's graph view and the notes are already connected.
+
+To see what vir itself is connected to, and what still needs a decision, run `vir ui`. It opens a local page with no network access.
 
 ## Keep it current
 

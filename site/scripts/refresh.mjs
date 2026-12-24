@@ -5,7 +5,7 @@
 // Nothing is written to consts.ts — the values are a claim on the page and
 // deserve a human deciding to change them.
 import { execFileSync } from "node:child_process";
-import { readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const repo = resolve(process.cwd(), "..");
@@ -20,15 +20,13 @@ const withNote = Number(q("select count(*) from sessions where skipped=0 and not
 const noise = Number(
   q("select count(*) from sessions where skipped=1 and skip_reason in ('workflow-transcript','agent-transcript','sidechain-transcript')"),
 );
-let rescued = 0;
-for (const p of q("select path from sessions where skipped=0 and note_paths!='[]'").split("\n")) {
-  if (!p) continue;
-  try {
-    statSync(p);
-  } catch {
-    rescued += 1;
-  }
-}
+const leftOut = Number(q("select count(*) from sessions where skipped=1 and skip_reason in ('project-excluded','project-pending')"));
+const live = q(
+  "select path from sessions where skipped=0 and note_paths!='[]' and pruned_at is null and rejected_at is null and archived=0",
+)
+  .split("\n")
+  .filter(Boolean);
+const outlived = live.filter((p) => !existsSync(p)).length;
 
 // The CLI targets Node 20 and pins a native better-sqlite3 build to it; the
 // site needs Node 22+ for Astro 7. Running the CLI suite under the site's
@@ -54,7 +52,7 @@ const readTests = (text) => {
 let tests = null;
 let testsFailed = 0;
 if (canCountTests) try {
-  const r = readTests(execFileSync("npm", ["test", "--silent"], { cwd: repo, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
+  const r = readTests(execFileSync("npx", ["vitest", "run", "src"], { cwd: repo, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }));
   tests = r.passed;
   testsFailed = r.failed;
 } catch (e) {
@@ -63,33 +61,42 @@ if (canCountTests) try {
   testsFailed = r.failed;
 }
 
-// Cost is the one set of figures a skeptic checks, and it drifts every run.
-// Parsed rather than left to a "re-read by hand" note that nobody re-reads.
-let cost = null;
-try {
-  const out = execFileSync("vir", ["cost", "--since", "180d"], { encoding: "utf8" });
-  const grab = (label) => out.match(new RegExp(`${label}:\\s+\\$?([\\d.]+)`))?.[1];
-  cost = {
-    costSessions: Number(grab("sessions")),
-    costTotal: Number(grab("total")),
-    costMedian: Number(grab("median/session")),
-    costP90: Number(grab("p90/session")),
-  };
-} catch {
-  console.log("→ `vir cost` unavailable; skipping cost figures");
-}
+// Cost is the one set of figures a skeptic checks. Read from cost.log per
+// distill call: `vir cost` sums a session's experiments and mixes providers,
+// and Kie's ~28% pricing made the old "per session" median look 25x cheaper.
+const calls = readFileSync(join(home, ".vir/cost.log"), "utf8")
+  .split("\n")
+  .filter(Boolean)
+  .map((l) => JSON.parse(l))
+  .filter((r) => r.stage === "distill");
+const api = (model) =>
+  calls
+    .filter((r) => r.provider === "anthropic" && r.model.includes(model) && typeof r.estimated_cost_usd === "number")
+    .map((r) => r.estimated_cost_usd)
+    .sort((a, b) => a - b);
+const at = (xs, p) => (xs.length > 0 ? xs[Math.floor(p * (xs.length - 1))] : null);
+const [haiku, sonnet] = [api("haiku"), api("sonnet")];
+const cost = {
+  costHaikuMedian: at(haiku, 0.5),
+  costHaikuP90: at(haiku, 0.9),
+  costSonnetMedian: at(sonnet, 0.5),
+  costSonnetP90: at(sonnet, 0.9),
+};
+const subscription = new Set(calls.filter((r) => r.provider === "claude-cli").map((r) => r.session)).size;
 
 const committed = readFileSync("src/consts.ts", "utf8");
 const current = (key) => Number(committed.match(new RegExp(`${key}: (\\d+)`))?.[1] ?? NaN);
-// cost values are quoted strings like "$20.38" / "$0.004"
-const currentCost = (key) =>
-  Number(committed.match(new RegExp(`${key}: "\\$?([\\d.]+)"`))?.[1] ?? committed.match(new RegExp(`${key}: (\\d+)`))?.[1] ?? NaN);
+const currentCost = (key) => committed.match(new RegExp(`${key}: "\\$([\\d.]+)"`))?.[1];
 
 const rows = [
-  ["sessionsRescued", rescued],
   ["transcriptsSeen", seen],
   ["transcriptsNoise", noise],
+  ["transcriptsLeftOut", leftOut],
+  ["transcriptsEmpty", seen - noise - leftOut - withNote],
   ["transcriptsNotes", withNote],
+  ["notesLive", live.length],
+  ["notesOutlived", outlived],
+  ["subscriptionSessions", subscription],
   ...(canCountTests ? [["tests", tests]] : []),
 ];
 
@@ -104,21 +111,13 @@ for (const [k, v] of rows) {
     `  ${k.padEnd(20)}${String(Number.isNaN(was) ? "—" : was).padStart(9)}${String(v ?? "—").padStart(13)}${same ? "" : "   ← update"}`,
   );
 }
-if (cost) {
-  for (const [k, v] of Object.entries(cost)) {
-    const was = currentCost(k);
-    const shown = committed.match(new RegExp(`${k}: "\\$?([\\d.]+)"`))?.[1] ?? "";
-    const dp = shown.includes(".") ? shown.split(".")[1].length : 0;
-    // Compare at the precision the page actually prints: "$0.004" is a correct
-    // rendering of 0.0041, but "$0.13" is not a correct rendering of 0.139.
-    const same =
-      k === "costSessions" ? was === v : Number(v.toFixed(dp)) === Number(was.toFixed(dp));
-    if (!same) drift += 1;
-    const fmt = (n) => (k === "costSessions" ? String(n) : `$${n}`);
-    console.log(
-      `  ${k.padEnd(20)}${(Number.isNaN(was) ? "—" : fmt(was)).padStart(9)}${fmt(v).padStart(13)}${same ? "" : "   ← update"}`,
-    );
-  }
+for (const [k, v] of Object.entries(cost)) {
+  // Compare at the precision the page prints: "$0.04" is a correct rendering of 0.036.
+  const was = currentCost(k);
+  const now = v === null ? "—" : v.toFixed(2);
+  const same = was === now;
+  if (!same) drift += 1;
+  console.log(`  ${k.padEnd(20)}${(was ? `$${was}` : "—").padStart(9)}${`$${now}`.padStart(13)}${same ? "" : "   ← update"}`);
 }
 if (!canCountTests) {
   console.log(

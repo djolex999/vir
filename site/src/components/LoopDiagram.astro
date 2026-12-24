@@ -1,53 +1,52 @@
 ---
+import Section from "./Section.astro";
 import { Loop } from "../islands/Loop";
 import { LOOP_NODES } from "../consts";
 ---
-<section id="how" class="section container">
-  <p class="eyebrow reveal">How it works</p>
-  <h2 class="reveal mt-3 font-display text-4xl leading-tight md:text-5xl">A loop, not a pipeline.</h2>
-  <p class="prose reveal mt-5 text-ink-muted">
-    Sessions become notes. Notes feed the next session. The daemon keeps it turning while you work.
+<Section id="how" title="A loop, not a pipeline." wide>
+  <p class="lead" slot="lead">
+    Sessions become notes, and notes feed the next session. A background job keeps it turning while you work.
   </p>
-  <div class="reveal mt-12">
-    <Loop client:visible nodes={LOOP_NODES} />
-    <noscript>
-      <ol class="grid gap-4 md:grid-cols-5">
-        {LOOP_NODES.map((n) => (
-          <li class="border border-rule p-4">
-            <strong class="block font-sans text-[0.95rem]">{n.label}</strong>
-            <span class="mt-2 block text-[0.9rem] text-ink-muted">{n.blurb}</span>
-            {n.command && <code class="mt-2 block font-mono text-[0.8rem]">$ {n.command}</code>}
-          </li>
-        ))}
-      </ol>
-    </noscript>
-  </div>
-</section>
+  <Loop client:visible nodes={LOOP_NODES} />
+  <noscript>
+    <dl class="loop-plain">
+      {LOOP_NODES.map((n) => (<div><dt>{n.label}</dt><dd>{n.blurb}</dd></div>))}
+    </dl>
+  </noscript>
+</Section>
 
 <style is:global>
-  .loop { color: var(--ink); }
-  .loop-ring { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; list-style: none; margin: 0; padding: 0; }
-  .loop-item { display: flex; align-items: center; min-width: 0; }
-  .loop-node {
-    flex: 1 1 auto; min-width: 0; text-align: left; padding: 0.85rem 1rem;
-    border: 1px solid var(--rule); background: var(--paper);
-    font-family: var(--font-sans); font-size: 0.95rem; line-height: 1.3; color: var(--ink);
-    cursor: pointer; transition: border-color 150ms ease, background 150ms ease;
-  }
-  .loop-node:hover, .loop-node[data-active] { border-color: var(--accent); background: var(--accent-wash); }
-  .loop-arrow { flex: 0 0 auto; padding-inline: 0.5rem; color: var(--ink-muted); font-family: var(--font-mono); }
-  .loop-item:last-child .loop-arrow { visibility: hidden; }
-  .loop-return { display: block; width: 100%; height: 56px; color: var(--ink-muted); margin-top: -1px; }
-  .loop-panel { min-height: 5.5rem; border-top: 1px solid var(--rule); padding-top: 1rem; }
-  .loop-blurb { max-width: 62ch; color: var(--ink); margin: 0; }
-  .loop-hint { color: var(--ink-muted); }
-  .loop-cmd { display: inline-block; margin-top: 0.6rem; font-family: var(--font-mono); font-size: 0.85rem; padding: 0.3rem 0.6rem; background: var(--paper-2); border: 1px solid var(--rule); }
+  .loop-track { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding-bottom: 3.75rem; }
+  .loop-stop { position: relative; display: flex; flex-direction: column; align-items: center; gap: 0.9rem; padding: 0.5rem 0.25rem; text-align: center; font-weight: 600; color: var(--muted); cursor: pointer; border-radius: 8px; }
+  .loop-stop:hover, .loop-stop[aria-selected="true"] { color: var(--ink); }
+  /* the track, and the pulse that runs along it to the next stop */
+  .loop-stop:not(:last-of-type)::before, .loop-stop:not(:last-of-type)::after { content: ""; position: absolute; top: calc(0.5rem + 12px); left: calc(50% + 20px); height: 2px; width: calc(100% - 40px); background: var(--rule); }
+  .loop-stop:not(:last-of-type)::after { background: linear-gradient(90deg, transparent, var(--accent)); transform-origin: left; transform: scaleX(0); }
+  .loop[data-auto] .loop-stop[aria-selected="true"]::after { animation: loop-run var(--step) linear both; }
+  @keyframes loop-run { 0% { transform: scaleX(0); } 92%, 100% { transform: scaleX(1); } }
+  .loop-mark { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--muted); background: var(--paper); transition: border-color 250ms, box-shadow 250ms, background 250ms; }
+  .loop-stop[aria-selected="true"] .loop-mark { border-color: var(--accent); background: var(--accent); box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 22%, transparent); }
+  .loop[data-auto] .loop-stop[aria-selected="true"] .loop-mark { animation: loop-hit 700ms cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+  @keyframes loop-hit { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent); transform: scale(0.8); } 60% { box-shadow: 0 0 0 12px color-mix(in srgb, var(--accent) 10%, transparent); transform: scale(1.12); } }
+  .loop-back { position: absolute; left: 0; bottom: 0; width: 100%; height: 3.5rem; overflow: visible; }
+  .loop-back path { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 7; }
+  .loop[data-auto] .loop-back path { animation: loop-flow 1.2s linear infinite; }
+  @keyframes loop-flow { to { stroke-dashoffset: -12; } }
+  .loop-panel { margin-top: 1.25rem; min-height: 9.5rem; align-items: center; text-align: center; border-radius: 12px; background: var(--soft); padding: 1.5rem; display: flex; justify-content: center; }
+  .loop-say { width: 100%; max-width: 62ch; animation: step-in 420ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .loop-say p { font-size: 1.1rem; }
+  .loop-say code { display: inline-block; margin-top: 0.9rem; font-family: var(--font-mono); font-size: 0.92rem; color: var(--accent-text); font-variant-ligatures: none; }
+  .loop-plain { display: grid; gap: 1rem; margin-top: 1.5rem; }
+  .loop-plain dt { font-weight: 600; }
+  .loop-plain dd { color: var(--muted); }
   @media (max-width: 767px) {
-    .loop-ring { grid-template-columns: 1fr; gap: 0.25rem; }
-    .loop-item { flex-direction: column; align-items: stretch; }
-    .loop-arrow { text-align: center; transform: rotate(90deg); padding: 0.1rem; }
-    .loop-return { display: none; }
+    .loop-track { grid-template-columns: 1fr; padding-bottom: 0; }
+    .loop-stop { flex-direction: row; min-height: 48px; text-align: left; padding: 0.35rem 0; }
+    .loop-stop:not(:last-of-type)::before, .loop-stop:not(:last-of-type)::after { left: 12px; top: calc(50% + 16px); width: 2px; height: calc(100% - 32px); }
+    .loop-stop:not(:last-of-type)::after { background: linear-gradient(180deg, transparent, var(--accent)); transform-origin: top; transform: scaleY(0); }
+    .loop[data-auto] .loop-stop[aria-selected="true"]::after { animation-name: loop-run-y; }
+    .loop-back { display: none; }
+    .loop-panel { min-height: 12rem; padding: 1.25rem; text-align: left; }
   }
-  .loop:has(.loop-node:hover) .loop-node:not(:hover)[data-active] { background: var(--paper); border-color: var(--rule); }
-  @media (prefers-reduced-motion: reduce) { .loop-node { transition: none; } }
+  @keyframes loop-run-y { 0% { transform: scaleY(0); } 92%, 100% { transform: scaleY(1); } }
 </style>

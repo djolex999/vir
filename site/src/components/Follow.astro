@@ -1,41 +1,39 @@
 ---
-import { GITHUB_URL, NPM_URL } from "../consts";
+import Section from "./Section.astro";
+import { GITHUB_URL } from "../consts";
 import { formatCount, type Stats } from "../lib/stats";
+import { parseReleases } from "../pages/changelog.xml";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 interface Props { stats: Stats }
 const { stats } = Astro.props;
+// Every release opens with its headline in bold (or a list whose first item does).
+const latest = parseReleases(readFileSync(resolve(process.cwd(), "..", "CHANGELOG.md"), "utf8"))
+  .slice(0, 5)
+  .map((r) => ({ ...r, headline: (r.body.match(/\*\*(.+?)\*\*/)?.[1] ?? "").replace(/`/g, "") }));
 ---
-<section class="bg-paper-2">
-  <div class="section container">
-    <p class="eyebrow reveal">Follow along</p>
-    <h2 class="reveal mt-3 font-display text-4xl leading-tight md:text-5xl">Solo project, shipping in public.</h2>
-    <p class="prose reveal mt-5 text-ink-muted">
-      No mailing list, no account. Three ways to see what changes, all of them ones you already use.
-    </p>
-    <ul class="reveal mt-10 grid gap-px border border-rule bg-rule md:grid-cols-3">
-      <li class="bg-paper-2 p-6 md:p-7">
-        <a class="font-display text-[1.45rem] leading-tight text-ink underline decoration-rule underline-offset-4 hover:decoration-accent" href={GITHUB_URL}>Star on GitHub</a>
-        <p class="mt-3 text-[0.95rem] text-ink-muted">
-          {stats.stars === null
-            ? "Where the code, the issues, and the roadmap live."
-            : `${formatCount(stats.stars)} so far. Where the code, the issues, and the roadmap live.`}
-        </p>
+<Section title="Latest releases.">
+  <p class="lead" slot="lead">
+    A solo project, built in the open. {stats.stars !== null && `${formatCount(stats.stars)} stars so far. `}Follow along on <a class="link" href={GITHUB_URL}>GitHub</a> or by <a class="link" href="/changelog.xml">RSS</a>.
+  </p>
+  <ol class="rel seq">
+    {latest.map((r, i) => (
+      <li class="step" style={`--i:${i}`}>
+        <span class="rel-v">{r.version}</span>
+        <time datetime={r.date.toISOString().slice(0, 10)}>{r.date.toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" })}</time>
+        <p>{r.headline}</p>
       </li>
-      <li class="bg-paper-2 p-6 md:p-7">
-        <a class="font-display text-[1.45rem] leading-tight text-ink underline decoration-rule underline-offset-4 hover:decoration-accent" href={`${GITHUB_URL}/releases`}>Watch releases</a>
-        <p class="mt-3 text-[0.95rem] text-ink-muted">
-          GitHub → Watch → Custom → Releases. One notification per version, nothing else.
-        </p>
-      </li>
-      <li class="bg-paper-2 p-6 md:p-7">
-        <a class="font-display text-[1.45rem] leading-tight text-ink underline decoration-rule underline-offset-4 hover:decoration-accent" href="/changelog.xml">Subscribe by RSS</a>
-        <p class="mt-3 text-[0.95rem] text-ink-muted">
-          <code class="font-mono text-ink">virwiki.dev/changelog.xml</code> — every release note, in your reader.
-        </p>
-      </li>
-    </ul>
-    <p class="prose reveal mt-6 text-[0.95rem] text-ink-muted">
-      Also on <a href={NPM_URL}>npm</a>, and the full history is on the <a href="/docs/changelog/">changelog</a>.
-    </p>
-  </div>
-</section>
+    ))}
+  </ol>
+  <p class="rel-all"><a class="link" href="/docs/changelog/">Read the full changelog</a></p>
+</Section>
+
+<style>
+  .rel li { display: grid; grid-template-columns: 5rem minmax(0, 1fr); gap: 0.1rem 1rem; padding: 1rem 0; border-bottom: 1px solid var(--rule); }
+  .rel li:first-child { padding-top: 0; }
+  .rel-v { font-weight: 650; font-variant-numeric: tabular-nums; }
+  .rel time { color: var(--muted); }
+  .rel p { grid-column: 2; }
+  .rel-all { margin-top: 1.25rem; }
+</style>

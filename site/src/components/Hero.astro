@@ -1,85 +1,33 @@
 ---
-import { Image } from "astro:assets";
-import graph_png from "../assets/graph.png";
 import CopyCommand from "./CopyCommand.astro";
-import Lightbox from "./Lightbox.astro";
-import Graph from "./Graph.astro";
-import LogoAnimated from "./LogoAnimated.astro";
-import graph from "../data/graph.json";
-import { GITHUB_URL, INSTALL_CMD, NUMBERS, VERSION, WORKS_WITH } from "../consts";
-import { formatCount, type Stats } from "../lib/stats";
-
-interface Props { stats: Stats }
-const { stats } = Astro.props;
-
-// Downloads/stars are fetched (see stats.ts) but not shown until they'd mean
-// something to a stranger. Flip SHOW_COUNTERS when they do.
-const SHOW_COUNTERS = false;
-const proof: string[] = [];
-if (SHOW_COUNTERS && stats.downloadsWeek !== null) proof.push(`${formatCount(stats.downloadsWeek)} downloads / week`);
-if (SHOW_COUNTERS && stats.stars !== null) proof.push(`${formatCount(stats.stars)} stars`);
-proof.push("Open source", "MIT", `v${VERSION}`);
-
-const alt =
-  "Obsidian graph view of a vault distilled by vir: session notes, articles, PDFs, and topic pages, cross-linked";
-
+import Whirlpool from "./Whirlpool.astro";
+import { GITHUB_URL, INSTALL_CMD, VERSION } from "../consts";
 ---
-<section id="top" class="container pt-16 pb-10 md:pt-24 md:pb-14">
-  <div class="mb-10 flex justify-center"><LogoAnimated size={168} /></div>
-  <div class="mx-auto max-w-[46rem] text-center">
-    <h1 class="font-display text-[2.75rem] leading-[1.02] tracking-[-0.01em] md:text-[4.5rem]">
-      Months of Claude Code sessions you thought were gone.
-    </h1>
-  </div>
-  <p class="prose mx-auto mt-7 text-center text-[1.15rem] text-ink-muted md:text-[1.25rem]">
-    Claude Code prunes transcripts after about 30 days. vir reads what's still on disk,
-    filters out the noise, and writes typed markdown notes into a folder you own (your
-    Obsidian vault, if you have one) — retroactively, in one run. Codex sessions too.
-  </p>
-
-  <div class="mt-9 flex flex-col items-center gap-4">
-    <CopyCommand command={INSTALL_CMD} class="hidden sm:inline-flex" />
-    <div class="flex flex-wrap items-center justify-center gap-3">
-      <a
-        href="/docs/"
-        class="border border-accent bg-accent px-5 py-2.5 font-mono text-[0.85rem] text-white hover:opacity-90"
-        >Read the docs</a
-      >
-      <a
-        href={GITHUB_URL}
-        class="border border-rule px-5 py-2.5 font-mono text-[0.85rem] text-ink hover:bg-accent-wash"
-        >View on GitHub</a
-      >
+<section id="top" class="wrap hero">
+  <div class="hero-text">
+    <h1>Months of Claude Code sessions you thought were gone.</h1>
+    <p class="hero-sub">
+      Claude Code deletes transcripts after about 30 days. vir reads what’s still on your disk, skips the
+      noise, and writes up what you learned as markdown notes in a folder you own. Codex sessions too.
+    </p>
+    <CopyCommand command={INSTALL_CMD} />
+    <div class="hero-cta">
+      <a href="/docs/getting-started/" class="btn">Get started</a>
+      <a href={GITHUB_URL} class="btn btn-quiet">View on GitHub</a>
     </div>
-    <a href="#note" class="font-mono text-[0.85rem] text-accent-text underline underline-offset-4">See what it writes ↓</a>
+    <p class="hero-facts">Version {VERSION}. Free and open source, for macOS and Linux. Obsidian is optional.</p>
   </div>
-
-  <ul class="mt-10 flex flex-wrap justify-center divide-x divide-rule font-mono text-[0.72rem] uppercase tracking-[0.08em] text-ink-muted" aria-label="Project facts">
-    {proof.map((p) => <li class="px-3 first:pl-0 last:pr-0">{p}</li>)}
-  </ul>
-  <p class="mt-3 text-center font-mono text-[0.72rem] uppercase tracking-[0.08em] text-ink-muted">
-    <span class="text-ink-muted">Works with</span>{" "}
-    {WORKS_WITH.map((w, i) => (<><span class="text-ink">{w}</span>{i < WORKS_WITH.length - 1 && <span aria-hidden="true"> · </span>}</>))}
-  </p>
-
-  <figure class="mt-12 md:mt-16">
-    <div class="graph-card border border-rule bg-card p-2 shadow-[0_1px_0_var(--rule),0_24px_60px_-30px_var(--shadow)]">
-      <Graph />
-      <noscript>
-        <Image src={graph_png} alt={alt} widths={[640, 960, 1280]} sizes="(min-width: 1120px) 1120px, 100vw" format="webp" quality={80} loading="eager" class="h-auto w-full" />
-      </noscript>
-    </div>
-    <figcaption class="mt-5 flex flex-wrap items-baseline justify-between gap-2 font-mono text-[0.78rem] text-ink-muted">
-      <span>{graph.nodes.length} of the {graph.total.notes} notes in my vault, linked as vir linked them. Hover one.</span>
-      <span class="flex gap-4">
-        <span>{graph.total.notes} notes · 4 types · {graph.total.links.toLocaleString("en-US")} links</span>
-        <button type="button" data-open-graph class="text-accent-text underline underline-offset-4">See the full graph</button>
-      </span>
-    </figcaption>
-  </figure>
-  <Lightbox alt={alt} />
+  <Whirlpool />
 </section>
 
 <style>
-  .graph-card noscript img { display: block; }
+  .hero { display: grid; gap: 2.5rem; padding-top: 2.5rem; }
+  .hero-text { display: flex; flex-direction: column; align-items: flex-start; gap: 1.5rem; min-width: 0; }
+  .hero-sub { font-size: 1.15rem; line-height: 1.55; color: var(--muted); max-width: 50ch; }
+  .hero-cta { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+  .hero-facts { font-size: 0.92rem; color: var(--muted); }
+  @media (min-width: 1024px) {
+    .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem; padding-top: 4.5rem; }
+    .hero-text { padding-top: 1.5rem; }
+  }
 </style>
