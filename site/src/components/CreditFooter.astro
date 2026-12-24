@@ -1,8 +1,8 @@
 ---
 import Section from "./Section.astro";
-import Logo from "./Logo.astro";
+import Footer from "./Footer.astro";
 import LogoAnimated from "./LogoAnimated.astro";
-import { GITHUB_URL, KARPATHY_GIST, KARPATHY_POST, NPM_URL, NUMBERS, PLUGIN_URL, VERSION, fmt } from "../consts";
+import { KARPATHY_GIST, KARPATHY_POST } from "../consts";
 ---
 <Section title="Vir means whirlpool.">
   <LogoAnimated size={148} slot="lead" />
@@ -20,26 +20,9 @@ import { GITHUB_URL, KARPATHY_GIST, KARPATHY_POST, NPM_URL, NUMBERS, PLUGIN_URL,
   </div>
 </Section>
 
-<footer class="wrap foot">
-  <a href="#top" class="group foot-brand"><Logo size={24} /><span>vir {VERSION}</span></a>
-  <ul>
-    <li><a href="/docs/">Docs</a></li>
-    <li><a href={GITHUB_URL}>GitHub</a></li>
-    <li><a href={NPM_URL}>npm</a></li>
-    <li><a href={PLUGIN_URL}>Obsidian plugin</a></li>
-    <li><a href="/changelog.xml">RSS</a></li>
-    <li><a href={`${GITHUB_URL}/blob/main/LICENSE`}>MIT license</a></li>
-  </ul>
-  <p>Built by GrowthQ Lab DOO{NUMBERS.tests !== null && `, with ${fmt(NUMBERS.tests)} tests`}.</p>
-</footer>
+<Footer />
 
 <style>
   .name { display: grid; gap: 1.25rem; max-width: 60ch; }
   .name p:first-child { font-size: clamp(1.25rem, 1.05rem + 0.9vw, 1.7rem); line-height: 1.4; letter-spacing: -0.015em; }
-  .foot { margin-top: 7rem; padding-block: 1.5rem 3rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 2rem; font-size: 0.95rem; color: var(--muted); }
-  .foot-brand { display: flex; align-items: center; gap: 0.5rem; font-weight: 650; color: var(--ink); }
-  .foot ul { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
-  .foot ul a { display: block; padding-block: 0.6rem; }
-  .foot a:hover { color: var(--ink); }
-  .foot p { margin-left: auto; }
 </style>

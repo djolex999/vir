@@ -7,8 +7,10 @@ import { SITE_URL, GITHUB_URL, VERSION } from "../consts";
 interface Props {
   title: string;
   description: string;
+  // The structured data describes the free tool; pages about something else leave it out.
+  app?: boolean;
 }
-const { title, description } = Astro.props;
+const { title, description, app = true } = Astro.props;
 const canonical = new URL(Astro.url.pathname, SITE_URL).href;
 const og = new URL("/og.jpg", SITE_URL).href;
 const jsonLd = {
@@ -63,7 +65,7 @@ const jsonLd = {
           root.classList.add("anim");
       })();
     </script>
-    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+    {app && <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
   </head>
   <body class="bg-paper text-ink">
     <a

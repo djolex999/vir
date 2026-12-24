@@ -26,6 +26,8 @@ CI runs it on every push.
   means unmeasured: the block that needs it is omitted and the build prints the key.
 - `src/data/notes.ts` — the four sample notes in the Anatomy block, in the exact
   shape `../src/pipeline/writer.ts` emits. **Change both together.**
+- `src/pages/teams.astro` — a demand test for a product that isn't built, so the page
+  must keep saying so. Price, dates and email are in `TEAMS` in `consts.ts`.
 - `src/lib/stats.ts` — build-time npm downloads and GitHub stars. Any failure omits
   the figure; it never fails the build.
 - `src/islands/` — the two hydrated components (`Loop`, `NoteTabs`). Preact, not

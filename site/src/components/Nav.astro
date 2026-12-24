@@ -1,6 +1,7 @@
 ---
 import Logo from "./Logo.astro";
 import { GITHUB_URL } from "../consts";
+const onTeams = Astro.url.pathname.startsWith("/teams");
 ---
 <header class="nav">
   <nav class="wrap nav-in" aria-label="Primary">
@@ -9,7 +10,8 @@ import { GITHUB_URL } from "../consts";
       <li class="nav-wide"><a href="/#how">How it works</a></li>
       <li><a href="/docs/">Docs</a></li>
       <li class="nav-wide"><a href="/vault/">Example notes</a></li>
-      <li><a href="/#install">Install</a></li>
+      <li><a href="/teams/" aria-current={onTeams ? "page" : undefined}>Teams</a></li>
+      <li class="nav-wide"><a href="/#install">Install</a></li>
       <li><a href={GITHUB_URL}>GitHub</a></li>
       <li class="motion-toggle">
         <button type="button" data-motion-toggle class="nav-icon" aria-pressed="false" aria-label="Pause animations" title="Pause animations">
@@ -36,7 +38,8 @@ import { GITHUB_URL } from "../consts";
   .nav-brand { display: flex; align-items: center; gap: 0.5rem; font-size: 1.35rem; font-weight: 700; letter-spacing: -0.04em; color: var(--ink); }
   .nav-links { display: flex; align-items: center; gap: 0.35rem; font-size: 0.95rem; }
   .nav-links a { display: block; padding: 0.6rem 0.5rem; color: var(--muted); }
-  .nav-links a:hover { color: var(--ink); }
+  .nav-links a:hover, .nav-links [aria-current] { color: var(--ink); }
+  .nav-links [aria-current] { font-weight: 600; }
   .nav-icon { display: flex; width: 2.25rem; height: 2.25rem; align-items: center; justify-content: center; border-radius: 8px; color: var(--muted); cursor: pointer; }
   .nav-icon:hover { color: var(--ink); background: var(--soft); }
   @media (max-width: 767px) { .nav-wide { display: none; } }

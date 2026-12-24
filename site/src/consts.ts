@@ -50,6 +50,21 @@ export const NUMBERS = {
   measuredOn: "December 2026",
 };
 
+// The offer on /teams, a demand test: the product isn't built. Both `notes*`
+// figures come from one `vir audit --transcript` run on 2026-11-13, counting
+// notes still in the vault on 2026-12-24 (ground_verdict in ~/.vir/vir.db).
+export const TEAMS = {
+  pricePerPerson: 15,
+  minPeople: 3,
+  maxPeople: 20,
+  defaultPeople: 5,
+  pilotPlaces: "three",
+  answerBy: "January 22",
+  email: "djordje@growthq.rs",
+  notesChecked: 131,
+  notesContradicted: 39,
+};
+
 export const fmt = (n: number): string => n.toLocaleString("en-US");
 
 export const MEASURE: string[] = Object.entries(NUMBERS)
