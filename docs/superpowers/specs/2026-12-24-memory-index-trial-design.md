@@ -8,13 +8,13 @@ Status: **approved 2026-12-24**, with `pripremi.rs` joining once Step 0 is live 
 
 ## Why
 
-Agents don't ask vir for notes. In these three projects they called vir in **0 of 72** December sessions and opened no vault notes. Claude Code loads the first 200 lines or 25KB of `MEMORY.md` at the start of every session, and all worktrees of a repo share one copy. The lessons would already be in front of the agent.
+Agents don't ask vir for notes. In these three projects they called vir in **0 of 57** December sessions and opened no vault notes. Claude Code loads the first 200 lines or 25KB of `MEMORY.md` at the start of every session, and all worktrees of a repo share one copy. The lessons would already be in front of the agent.
 
 ### Two corrections to what I told you in chat
 
-(An earlier version of this doc said 99 sessions. 27 of those were `dsworker` runs in `growthq_us` started with `--bare`, which loads no memory.)
+(Earlier versions of this doc said 99 and then 72 sessions. Those included `dsworker` runs that load no memory, and sessions other agents started from the desktop app. 57 had a message Djole typed.)
 
-- **Agents open their own memory files less than I said.** I reported 32 of 162 sessions, but that included upkeep. In these three projects, 18 of 72 sessions touched a memory file, 12 of those without also editing one, and only 5 did it within their first five tool calls. Opening notes is therefore a weak signal, and this design also counts lessons used straight from the index.
+- **Agents open their own memory files less than I said.** I reported 32 of 162 sessions, but that included upkeep. In these three projects, 18 of the 72 sessions that loaded memory (agent-started ones included) touched a memory file, 12 of those without also editing one, and only 5 did it within their first five tool calls. Opening notes is therefore a weak signal, and this design also counts lessons used straight from the index.
 - **Agents weren't only ignoring the instruction.** None of the three `CLAUDE.md` files has vir's project block. `pripremi.rs` has it only in `AGENTS.md`, `muninn` nowhere, and for `growthq_us` vir wrote it to `~/projects/growthq_us`, a checkout last committed to on September 10. You work in `~/growthq_us`. The one-line pointer in your global `CLAUDE.md` did load.
 
 ## Goals and limits
@@ -69,9 +69,9 @@ Sizes are estimates at 3.6 bytes per token. This is more than the 3,000 tokens I
 
 ## Measuring
 
-**Length:** 60 sessions across the three projects, or until **2027-01-21**, whichever comes first. I said two weeks, but the holidays could make that too few sessions.
+**Length:** 60 sessions across the three projects, or until **2027-01-21**, whichever comes first. I said two weeks, but that would be too few sessions. At December's pace, `growthq_us` and `muninn` alone reach about 50 by January 21.
 
-**A session counts if** its transcript shows the lessons were loaded, you typed in it, it started after `apply`, and it isn't a subagent, an SDK run or about vir itself. A session stored under two folders counts once.
+**A session counts if** its transcript shows the lessons were loaded, you typed in it (transcripts mark your messages with `origin.kind: "human"`; a prompt sent by another agent has no such mark), it started after `apply`, and it isn't a subagent, an SDK run or about vir itself. A session stored under two folders counts once.
 
 **A use is** a reply citing `vir:<id>`, or a tool call opening a file in `memory/vir/`. Upkeep doesn't count.
 
@@ -90,8 +90,8 @@ In your hook test, a perfect picker found something useful for 14 of 60 messages
 
 ## Risks
 
-- **`pripremi.rs` has an unfinished test.** Step 0 cut its `CLAUDE.md` from about 56,000 tokens to under 1,000, but only on local `main`. Worktrees start from `origin/main`, which still has the full file. Measured on 2026-12-24, none of the 10 sessions from November 23–30 and none of the 11 from December loaded the short version. If Step 0 goes live during this trial, both change at once, so don't switch it on halfway: do it before `apply` or after the trial ends. The project also had only 11 sessions in December, against 24 for `growthq_us` and 37 for `muninn`.
-- **Claude's own memories.** `apply` and `remove` touch only the text between the markers and the `memory/vir/` folder. If the markers are missing or damaged, they stop and change nothing.
+- **`pripremi.rs` has an unfinished test.** Step 0 cut its `CLAUDE.md` from about 56,000 tokens to under 1,000, but only on local `main`. Worktrees start from `origin/main`, which still has the full file. Measured on 2026-12-24, none of the 10 sessions from November 23–30 and none of the 11 from December loaded the short version. If Step 0 goes live during this trial, both change at once, so don't switch it on halfway: do it before `apply` or after the trial ends. The project also had only 13 sessions of yours in December, against 21 for `growthq_us` and 23 for `muninn`.
+- **Claude's own memories.** `apply` and `remove` touch only the lines vir wrote and the `memory/vir/` folder. A memory Claude writes inside the section is kept, and both commands back up the index first. If the markers are missing or damaged, they stop and change nothing.
 - **Lessons coming back as new notes.** vir already skips the text Claude Code loads at startup, but a note an agent opens appears in the transcript as tool output, like a `vir_query` result does today.
 
 ## Tests

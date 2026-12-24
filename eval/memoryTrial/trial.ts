@@ -17,7 +17,7 @@ import { createInterface } from "node:readline";
 import { z } from "zod";
 import { type PickedLesson, readPlanFile, renderPlanFile } from "./lessons.js";
 import { countable, decide, type SessionScan, SessionScanner, type Verdicts, type Window } from "./score.js";
-import { insertSection, removeSection, sectionIds } from "./section.js";
+import { foreignLines, insertSection, removeSection, sectionIds } from "./section.js";
 
 // vir project slug → its folder under claudeProjectsDir. Worktrees get their
 // own transcript folders (same prefix) but share this one's memory.
@@ -63,6 +63,12 @@ function replaceIndex(path: string, text: string): void {
   renameSync(tmp, path);
 }
 
+function backUp(env: TrialEnv, slug: string, step: "apply" | "remove", at: string, raw: string): void {
+  const dir = join(env.dataDir, "backup");
+  mkdirSync(dir, { recursive: true });
+  writePrivate(join(dir, `${slug}-${at.replace(/:/g, "-")}-before-${step}.md`), raw);
+}
+
 function readManifest(env: TrialEnv): Record<string, Window> {
   const path = join(env.dataDir, "trial.json");
   return existsSync(path) ? manifestSchema.parse(JSON.parse(readFileSync(path, "utf8"))) : {};
@@ -97,7 +103,10 @@ export function applyProject(env: TrialEnv, slug: string): { written: string[]; 
   const { index, notes } = memoryPaths(env, slug);
   const manifest = readManifest(env);
   if (manifest[slug] !== undefined) {
-    throw new Error(`${slug} was already applied; applying again would lose the sessions counted so far`);
+    throw new Error(
+      `${slug} already has a trial entry, and applying again would lose the sessions counted so far. ` +
+        `To start over, run remove, then delete "${slug}" from ${join(env.dataDir, "trial.json")}`,
+    );
   }
   if (!existsSync(index)) throw new Error(`no MEMORY.md at ${index}`);
   if (existsSync(notes)) throw new Error(`${notes} already exists`);
@@ -109,20 +118,19 @@ export function applyProject(env: TrialEnv, slug: string): { written: string[]; 
   const live = new Map(env.lessons(slug).map((l) => [l.id, l.notePath]));
   const chosen = planned.filter((l) => live.has(l.id));
   if (chosen.length === 0) throw new Error(`no lessons left in ${planPath}`);
-  const raw = readFileSync(index, "utf8");
-  const next = insertSection(raw, chosen);
+  insertSection(readFileSync(index, "utf8"), chosen); // throws if it won't fit
 
   // Every refusal is above this line. The index goes last: if something fails
   // before it, Claude sees no change and `remove` clears the rest.
   const appliedAt = env.now().toISOString();
-  const backups = join(env.dataDir, "backup");
-  mkdirSync(backups, { recursive: true });
-  writePrivate(join(backups, `${slug}-${appliedAt.replace(/:/g, "-")}.md`), raw);
   const ids = chosen.map((l) => l.id);
   writeManifest(env, { ...manifest, [slug]: { appliedAt, removedAt: null, ids } });
   mkdirSync(notes);
   for (const id of ids) copyFileSync(live.get(id) ?? "", join(notes, `${id}.md`));
-  replaceIndex(index, next);
+  // Read again: Claude may have saved a memory while the notes were copied.
+  const raw = readFileSync(index, "utf8");
+  backUp(env, slug, "apply", appliedAt, raw);
+  replaceIndex(index, insertSection(raw, chosen));
   return { written: ids, dropped: planned.filter((l) => !live.has(l.id)).map((l) => l.id) };
 }
 
@@ -131,14 +139,18 @@ export function removeProject(env: TrialEnv, slug: string): void {
   const manifest = readManifest(env);
   const window = manifest[slug];
   if (window === undefined || window.removedAt !== null) throw new Error(`${slug} is not applied`);
+  const removedAt = env.now().toISOString();
   if (existsSync(index)) {
     const raw = readFileSync(index, "utf8");
     const next = removeSection(raw);
-    if (next !== raw) replaceIndex(index, next);
+    if (next !== raw) {
+      backUp(env, slug, "remove", removedAt, raw);
+      replaceIndex(index, next);
+    }
   }
   for (const id of window.ids) rmSync(join(notes, `${id}.md`), { force: true });
   if (existsSync(notes) && readdirSync(notes).length === 0) rmdirSync(notes);
-  writeManifest(env, { ...manifest, [slug]: { ...window, removedAt: env.now().toISOString() } });
+  writeManifest(env, { ...manifest, [slug]: { ...window, removedAt } });
 }
 
 async function scanProject(env: TrialEnv, slug: string, window: Window): Promise<SessionScan[]> {
@@ -165,9 +177,14 @@ function indexStatus(env: TrialEnv, slug: string, window: Window): string {
   const { index } = memoryPaths(env, slug);
   if (!existsSync(index)) return "MEMORY.md is gone";
   try {
-    const present = new Set(sectionIds(readFileSync(index, "utf8")));
+    const raw = readFileSync(index, "utf8");
+    const present = new Set(sectionIds(raw));
     const missing = window.ids.filter((id) => !present.has(id));
-    return missing.length === 0 ? "all lessons in place" : `missing from the index: ${missing.join(", ")}`;
+    const foreign = foreignLines(raw).length;
+    return [
+      missing.length === 0 ? "all lessons in place" : `missing from the index: ${missing.join(", ")}`,
+      ...(foreign > 0 ? [`${foreign} line(s) of Claude's own inside the section, which remove keeps`] : []),
+    ].join("; ");
   } catch (err) {
     return err instanceof Error ? err.message : String(err);
   }

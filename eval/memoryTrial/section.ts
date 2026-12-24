@@ -1,6 +1,7 @@
 // Memory index trial (docs/superpowers/specs/2026-12-24-memory-index-trial-design.md).
 // The section vir adds to a project's MEMORY.md. Claude Code owns that file, so
-// everything here is reversible: remove(insert(raw)) is raw, byte for byte.
+// everything here is reversible: remove(insert(raw)) is raw, byte for byte, and
+// a line Claude wrote inside the section survives remove.
 import { VIR_END, VIR_START } from "../../src/claude/updater.js";
 
 export interface Lesson {
@@ -60,12 +61,25 @@ export function insertSection(raw: string, lessons: Lesson[]): string {
   return next;
 }
 
+// Lines between the markers that vir didn't write: our section ends the file, so
+// a memory Claude appends to the list can land above the closing marker.
+export function foreignLines(raw: string): string[] {
+  const section = findSection(raw);
+  if (section === null) return [];
+  const ours = new Set([VIR_START, HEADING, INSTRUCTION, VIR_END]);
+  return raw
+    .slice(section.from, section.to)
+    .split("\n")
+    .filter((line) => line.trim() !== "" && !ours.has(line) && parseLine(line) === null);
+}
+
 export function removeSection(raw: string): string {
   const section = findSection(raw);
   if (section === null) return raw;
   // Cut the newline insertSection put on each side, too.
   const before = raw.slice(0, section.from).replace(/\n$/, "");
-  const after = raw.slice(section.to).replace(/^\n/, "");
+  const kept = foreignLines(raw).map((line) => `${line}\n`);
+  const after = kept.join("") + raw.slice(section.to).replace(/^\n/, "");
   const glued = before.length > 0 && !before.endsWith("\n") && after.length > 0;
   return glued ? `${before}\n${after}` : before + after;
 }

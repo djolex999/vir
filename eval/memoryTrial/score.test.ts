@@ -20,7 +20,8 @@ const loadedLine = (content = `- a memory\n\n${HEADING}\n- x`, type = "AutoMem")
     type: "attachment",
     attachment: { type: "instructions", files: [{ path: "/x/memory/MEMORY.md", type, content }] },
   });
-const userLine = (text: string): string => line({ type: "user", message: { role: "user", content: text } });
+const HUMAN = { origin: { kind: "human" } };
+const userLine = (text: string): string => line({ type: "user", ...HUMAN, message: { role: "user", content: text } });
 const toolResult = (text: string): string =>
   line({ type: "user", message: { role: "user", content: [{ type: "tool_result", tool_use_id: "t", content: text }] } });
 const assistantLine = (text: string): string =>
@@ -50,8 +51,21 @@ describe("SessionScanner", () => {
     });
   });
 
+  it("doesn't count a prompt an agent sent, even from the desktop app", () => {
+    const sent = line({ type: "user", message: { role: "user", content: "You score one issue." } });
+    const notice = line({ type: "user", origin: { kind: "task-notification" }, message: { role: "user", content: "done" } });
+    expect(scan(loadedLine(), sent, notice)).toMatchObject({ entrypoint: "claude-desktop", typed: 0, firstPrompt: "" });
+  });
+
+  it("shows the prompt, not the app's reminder before it", () => {
+    const reminder = "<system-reminder>\nYou are operating in a git worktree.\n</system-reminder>";
+    const blocks = [{ type: "text", text: reminder }, { type: "text", text: "fix the login bug" }];
+    expect(scan(line({ type: "user", ...HUMAN, message: { role: "user", content: blocks } })).firstPrompt).toBe("fix the login bug");
+    expect(scan(userLine(`${reminder}\nfix the login bug`)).firstPrompt).toBe("fix the login bug");
+  });
+
   it("doesn't count injected (isMeta) user lines as typed", () => {
-    expect(scan(line({ type: "user", isMeta: true, message: { role: "user", content: "x" } })).typed).toBe(0);
+    expect(scan(line({ type: "user", ...HUMAN, isMeta: true, message: { role: "user", content: "x" } })).typed).toBe(0);
   });
 
   it("counts a citation in a reply and an opened note", () => {
@@ -65,6 +79,12 @@ describe("SessionScanner", () => {
 
   it("counts a note opened from a shell command", () => {
     expect(found(scan(toolLine("Bash", { command: "cd memory && cat vir/aaaa1111.md" })))).toEqual([["aaaa1111", "open"]]);
+  });
+
+  it("counts a note opened by its bare name inside the notes folder", () => {
+    expect(found(scan(toolLine("Bash", { command: "cd /x/memory/vir && cat aaaa1111.md" })))).toEqual([["aaaa1111", "open"]]);
+    expect(found(scan(toolLine("Grep", { path: "/x/memory/vir", glob: "bbbb2222.md" })))).toEqual([["bbbb2222", "open"]]);
+    expect(found(scan(toolLine("Bash", { command: "cat aaaa1111.md" })))).toEqual([]);
   });
 
   it("ignores a citation in user text, tool results and api-request-blob lines", () => {

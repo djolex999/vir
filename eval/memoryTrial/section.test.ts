@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { VIR_END, VIR_START } from "../../src/claude/updater.js";
 import {
+  foreignLines,
   HEADING,
   insertSection,
   type Lesson,
@@ -40,6 +41,14 @@ describe("memory trial section", () => {
   it("loses no text when the blank line before the section is gone", () => {
     const edited = insertSection("- one\n", L).replace("\n\n<!-- VIR:START", "\n<!-- VIR:START");
     expect(removeSection(edited)).toBe("- one"); // same text as inserting into "- one", so the newline can't be recovered
+  });
+
+  it("keeps a memory Claude wrote inside the section, and names it", () => {
+    const edited = insertSection("- one\n", L).replace(VIR_END, `- [New](new.md) — hook\n${VIR_END}`);
+    expect(foreignLines(edited)).toEqual(["- [New](new.md) — hook"]);
+    expect(removeSection(edited)).toBe("- one\n- [New](new.md) — hook\n");
+    expect(removeSection(`${edited}- two\n`)).toBe("- one\n- [New](new.md) — hook\n- two\n");
+    expect(foreignLines(insertSection("- one\n", L))).toEqual([]);
   });
 
   it("leaves an index without a section alone", () => {

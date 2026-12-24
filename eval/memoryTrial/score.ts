@@ -43,6 +43,8 @@ const DEADLINE = new Date("2027-01-22T00:00:00+01:00"); // through January 21, B
 
 const CITE = /\bvir:([0-9a-f]{8})\b/g;
 const OPEN = /(?:^|[/\s"'])vir\/([0-9a-f]{8})\.md/g;
+// In a call that names the notes folder, a bare file name counts too.
+const OPEN_IN_FOLDER = /(?:^|[/\s"'])([0-9a-f]{8})\.md/g;
 // Write and Edit on a copied note are upkeep, not use.
 const READ_TOOLS = new Set(["Read", "Grep", "Bash"]);
 
@@ -95,7 +97,10 @@ export class SessionScanner {
       return;
     }
     const content = isObject(evt.message) ? evt.message.content : undefined;
-    if (evt.type === "user" && evt.isMeta !== true) this.typed(content);
+    // Agents start sessions from the desktop app too; only `origin` tells their
+    // prompts from the owner's.
+    const human = isObject(evt.origin) && evt.origin.kind === "human";
+    if (evt.type === "user" && evt.isMeta !== true && human) this.typed(content);
     if (evt.type === "assistant") this.reply(content, at);
   }
 
@@ -105,18 +110,22 @@ export class SessionScanner {
 
   // Tool results are user lines too, but carry no text block.
   private typed(content: unknown): void {
-    const text =
-      typeof content === "string" ? content : objects(content).find((b) => b.type === "text" && typeof b.text === "string")?.text;
-    if (typeof text !== "string") return;
+    const blocks =
+      typeof content === "string" ? [content] : objects(content).flatMap((b) => (b.type === "text" && typeof b.text === "string" ? [b.text] : []));
+    if (blocks.length === 0) return;
     this.scan.typed += 1;
-    if (this.scan.firstPrompt === "") this.scan.firstPrompt = text.replace(/\s+/g, " ").trim().slice(0, 200);
+    if (this.scan.firstPrompt !== "") return;
+    // The app puts its own reminders in front of the prompt.
+    const prompt = blocks.join(" ").replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, " ");
+    this.scan.firstPrompt = prompt.replace(/\s+/g, " ").trim().slice(0, 200);
   }
 
   private reply(content: unknown, at: string): void {
     for (const b of objects(content)) {
       if (b.type === "text" && typeof b.text === "string") this.collect(b.text, CITE, "cite", at);
       if (b.type === "tool_use" && typeof b.name === "string" && READ_TOOLS.has(b.name)) {
-        this.collect(JSON.stringify(b.input ?? {}), OPEN, "open", at);
+        const input = JSON.stringify(b.input ?? {});
+        this.collect(input, input.includes("memory/vir") ? OPEN_IN_FOLDER : OPEN, "open", at);
       }
     }
   }

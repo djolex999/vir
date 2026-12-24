@@ -51,7 +51,7 @@ function transcript(folder: string, sessionId: string, reply: string, loaded = H
   const base = { timestamp: "2026-12-28T10:00:00.000Z", entrypoint: "claude-desktop" };
   const lines = [
     { ...base, type: "attachment", attachment: { type: "instructions", files: [{ type: "AutoMem", content: loaded }] } },
-    { ...base, type: "user", message: { role: "user", content: `prompt of ${sessionId}` } },
+    { ...base, type: "user", origin: { kind: "human" }, message: { role: "user", content: `prompt of ${sessionId}` } },
     { ...base, type: "assistant", message: { role: "assistant", content: [{ type: "text", text: reply }] } },
   ];
   const file = join(dir, `${sessionId}.jsonl`);
@@ -147,6 +147,41 @@ describe("plan, apply, remove", () => {
     expect(read(index)).toBe(`${INDEX}- added by Claude\n`);
   });
 
+  it("apply keeps a memory Claude saves while it runs, and backs it up", () => {
+    planProject(env, "muninn", false);
+    // now() runs after apply has read the index and before it writes it.
+    env.now = () => {
+      if (!read(index).includes("saved meanwhile")) writeFileSync(index, `${INDEX}- saved meanwhile\n`);
+      return new Date(clock);
+    };
+    applyProject(env, "muninn");
+    expect(read(index)).toContain("- saved meanwhile\n");
+    expect(sectionIds(read(index))).toHaveLength(3);
+    const [backup] = readdirSync(join(env.dataDir, "backup"));
+    expect(read(join(env.dataDir, "backup", backup ?? ""))).toBe(`${INDEX}- saved meanwhile\n`);
+  });
+
+  it("remove backs up the index and keeps a memory Claude wrote inside the section", () => {
+    planProject(env, "muninn", false);
+    applyProject(env, "muninn");
+    const edited = read(index).replace("<!-- VIR:END -->", "- [New](new.md) — hook\n<!-- VIR:END -->");
+    writeFileSync(index, edited);
+    clock = "2026-12-30T09:00:00.000Z";
+    removeProject(env, "muninn");
+    expect(read(index)).toBe(`${INDEX}- [New](new.md) — hook\n`);
+    const backups = readdirSync(join(env.dataDir, "backup")).sort();
+    expect(backups).toHaveLength(2);
+    expect(read(join(env.dataDir, "backup", backups[1] ?? ""))).toBe(edited);
+  });
+
+  it("after a failed apply, says which entry to delete to start over", () => {
+    planProject(env, "muninn", false);
+    rmSync(live[1]?.notePath ?? "");
+    expect(() => applyProject(env, "muninn")).toThrow("ENOENT");
+    expect(read(index)).toBe(INDEX);
+    expect(() => applyProject(env, "muninn")).toThrow(`delete "muninn" from ${join(env.dataDir, "trial.json")}`);
+  });
+
   it("remove changes nothing when the markers are damaged", () => {
     planProject(env, "muninn", false);
     applyProject(env, "muninn");
@@ -197,6 +232,11 @@ describe("report", () => {
     expect(text).not.toContain("s-bare");
     expect(text).not.toContain("s-other");
     expect(read(join(env.dataDir, "report.md"))).toBe(text);
+  });
+
+  it("points out a memory Claude wrote inside the section", async () => {
+    writeFileSync(index, read(index).replace("<!-- VIR:END -->", "- [New](new.md) — hook\n<!-- VIR:END -->"));
+    expect(await report(env)).toContain("1 line(s) of Claude's own inside the section");
   });
 
   it("still counts sessions from before remove", async () => {

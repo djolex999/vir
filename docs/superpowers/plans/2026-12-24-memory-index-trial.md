@@ -191,7 +191,7 @@ decide(sessions: SessionScan[], verdicts: Verdicts, now: Date): Decision
 Transcript facts, checked on real files on 2026-12-24:
 - Loaded instructions are lines with `type: "attachment"` and `attachment.type === "instructions"`. `attachment.files[]` has `{ path, type, content }`, and the memory index has `type: "AutoMem"`. **Loaded** means an `AutoMem` file whose content includes `HEADING`.
 - Skip `api-request-blob` lines: they repeat the whole prompt, citations included.
-- **Typed** is a `type: "user"` line without `isMeta` whose content is a string or has a `text` block. Tool results are user lines too, without a `text` block.
+- **Typed** is a `type: "user"` line with `origin.kind === "human"`, without `isMeta`, whose content is a string or has a `text` block. Prompts sent by agents have no human `origin`, even when `entrypoint` is `claude-desktop`. (Added after the review: 16 of 73 December sessions were agent-started.)
 - `entrypoint` is `claude-desktop`, `cli` or `sdk-cli`. Anything starting with `sdk` is excluded.
 
 Rules:
@@ -288,7 +288,7 @@ No code. **Steps 2 and 4 change real files and need his go-ahead.**
 
 - [ ] **Step 1:** `npm run memory-trial -- plan growthq-us` and `plan muninn`. Expected: about 68 and 27 lines. Give him both file paths, and point out lines that read badly.
 - [ ] **Step 2:** After he has trimmed them, `apply growthq-us` and `apply muninn`. Look at both `MEMORY.md` files.
-- [ ] **Step 3: Prove it loads.** In each project, run `claude -p --model haiku "Reply with the heading of the vir section in your memory index, nothing else."` Then check that the new transcript has an `AutoMem` file containing `HEADING`. This is an SDK run, so it never counts. If the heading isn't there, `remove` and stop.
+- [ ] **Step 3: Prove it loads.** In each project, run `claude -p --model haiku "Reply with the heading of the vir section in your memory index, nothing else."` Then check that the new transcript has an `AutoMem` file containing `HEADING`. It has no human `origin`, so it never counts. If the heading isn't there, `remove` and stop.
 - [ ] **Step 4:** Once `git -C ~/projects/pripremi.rs show origin/main:CLAUDE.md | wc -c` prints about 1,900 instead of 137,449, do Steps 1–3 for `pripremi-rs`. If that hasn't happened by 2027-01-10, run the trial with two projects.
 - [ ] **Step 5:** Run `report` about once a week. Read each use in its transcript, propose verdicts with quotes, and let him confirm them before they go in `verdicts.json`. On `pause`, `remove` that project the same day.
 - [ ] **Step 6:** When the decision is `keep`, `remove` or `no-verdict`, write the result into the spec, like the memory hook design did. On `remove`, run `remove` for every project and delete `eval/memoryTrial/` in the same change.
