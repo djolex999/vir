@@ -100,6 +100,9 @@ npm un playwright
 Playwright is deliberately not a dependency — it downloads a browser on postinstall
 and Vercel installs devDependencies on every build.
 
+**The root README's images** (`../docs/*.png`) are drawn by
+`scripts/build-readme-images.mjs`; see `../CONTRIBUTING.md`.
+
 ## Deploy
 
 Vercel project, root directory `site/`, framework preset Astro, static output. No
