@@ -1,0 +1,21 @@
+---
+import Section from "./Section.astro";
+const inputs = [
+  { from: "Claude Code and Codex sessions", what: "The history you already have, in one run. New sessions follow on their own.", model: "Yes" },
+  { from: "Web articles", what: "Clip pages to a folder. vir writes them up next to your sessions.", model: "Yes" },
+  { from: "PDFs and papers", what: "Drop them in a folder and run it when you want.", model: "Yes" },
+  { from: "Meeting notes", what: "Muninn, a macOS meeting app, hands each finished note over.", model: "No" },
+  { from: "Captures", what: "Any app can hand over a saved link or note as a markdown file.", model: "No" },
+];
+---
+<Section title="Five sources, one search.">
+  <p class="lead" slot="lead">
+    Your own session notes come first in results. Captures and meeting notes link to them, but can’t crowd them out.
+  </p>
+  <table class="table seq">
+    <thead><tr><th scope="col">Source</th><th scope="col">What happens</th><th scope="col">Uses a model</th></tr></thead>
+    <tbody>
+      {inputs.map((i, n) => (<tr class="step" style={`--i:${n}`}><th scope="row">{i.from}</th><td>{i.what}</td><td>{i.model}</td></tr>))}
+    </tbody>
+  </table>
+</Section>

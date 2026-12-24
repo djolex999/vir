@@ -14,7 +14,7 @@ New here? **[Getting started](/docs/getting-started/)** takes about five minutes
 | --- | --- |
 | **[Getting started](/docs/getting-started/)** | Prerequisites, install, your first run, and what appears in the vault |
 | **[How it works](/docs/how-it-works/)** | The pipeline, what gets filtered and why, the anatomy of a note, and the quality controls |
-| **[Inputs](/docs/inputs/)** | The sources: Claude Code and Codex sessions, clipped web articles, PDFs |
+| **[Inputs](/docs/inputs/)** | The sources: Claude Code and Codex sessions, web articles, PDFs, meeting notes, captures |
 | **[Codex](/docs/codex/)** | Codex sessions, the keyless `codex-cli` provider, and Codex over MCP |
 
 ## Use it
@@ -22,7 +22,7 @@ New here? **[Getting started](/docs/getting-started/)** takes about five minutes
 | | |
 | --- | --- |
 | **[Retrieval and MCP](/docs/retrieval/)** | `vir query`, embedding providers, and letting Claude Code or Codex consult the vault mid-session |
-| **[Keeping it current](/docs/keeping-it-current/)** | The daemon, `sync-claude` (CLAUDE.md and AGENTS.md), review, lint, dedupe, and syntheses |
+| **[Keeping it current](/docs/keeping-it-current/)** | The daemon, `sync-claude`, review and audit, the daily journal, docs drift, and project reference pages |
 | **[Recurring rules](/docs/recurring-rules/)** | `vir connect`: lessons you keep re-learning, proposed as cited rules that reach CLAUDE.md only with your yes |
 | **[Any agent](/docs/any-agent/)** | The skill that lets Claude Code, Codex, Cursor and others check your notes before they work |
 | **[Commands](/docs/commands/)** | Every subcommand, with what it costs |
@@ -39,7 +39,7 @@ New here? **[Getting started](/docs/getting-started/)** takes about five minutes
 
 | | |
 | --- | --- |
-| **[Troubleshooting](/docs/troubleshooting/)** | Start with `vir doctor`, then the failures people actually hit |
+| **[Troubleshooting](/docs/troubleshooting/)** | Start with `vir ui` or `vir doctor`, then the failures people actually hit |
 | **[Privacy](/docs/privacy/)** | What leaves your machine, what stays, and what you can turn off |
 | **[Changelog](/docs/changelog/)** | Every release, newest first |
 

@@ -1,0 +1,61 @@
+---
+import Section from "./Section.astro";
+// Example notes; the verdicts and what follows from each are vir's own
+// (src/audit, src/mcp/server.ts, src/claude/updater.ts).
+const rows = [
+  { note: "Retry only when the body’s code is 5xx", found: "“if (body.code >= 500) retry()” in the edit", state: "supported", mark: "✓", then: "Search labels it transcript-supported." },
+  { note: "The worker retries three times", found: "Nothing about a limit", state: "unbacked", mark: "?", then: "Search warns you when it comes up." },
+  { note: "The build had 78 type errors", found: "“Found 23 errors” from tsc", state: "contradicted", mark: "✗", then: "Kept out of CLAUDE.md until you review it." },
+];
+---
+<Section id="trust" title="Notes can be wrong. vir checks them.">
+  <Fragment slot="lead">
+    <p class="lead">
+      A model wrote these, so some will be wrong, and a wrong note in CLAUDE.md is worse than none. <code class="cmd">vir audit --transcript</code> reads each note against the session it came from.
+    </p>
+  </Fragment>
+  <div class="check seq" style="--gap: 700ms">
+    <table class="table">
+      <thead><tr><th scope="col">The note says</th><th scope="col">The transcript shows</th><th scope="col">Verdict</th></tr></thead>
+      <tbody>
+        {rows.map((r, i) => (
+          <tr style={`--i:${i}`}>
+            <th scope="row">{r.note}</th>
+            <td>{r.found}</td>
+            <td><span class={`stamp stamp-${r.state}`}><span aria-hidden="true">{r.mark}</span> {r.state}</span><span class="then">{r.then}</span></td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <p class="lead check-more">
+    You have the last word. <code class="cmd">vir review</code> walks you through new notes to approve, edit or
+    reject. Approved ones win close calls in search, and rejected ones move to a folder you can restore from.
+  </p>
+</Section>
+
+<style>
+  .check { overflow: hidden; }
+  .check td, .check tbody th { width: 33%; }
+  .check tbody tr { position: relative; }
+  .stamp { display: inline-flex; gap: 0.4rem; font-weight: 650; white-space: nowrap; }
+  .stamp-supported { color: var(--ok); }
+  .stamp-unbacked { color: var(--muted); }
+  .stamp-contradicted { color: var(--bad); }
+  .then { display: block; margin-top: 0.25rem; font-size: 0.92rem; line-height: 1.45; color: var(--muted); }
+  .check-more { margin-top: 1.75rem; }
+  /* one row at a time: a light passes over it, then the verdict lands */
+  :global(.anim) .check:not(.play) .stamp, :global(.anim) .check:not(.play) .then { opacity: 0; }
+  :global(.anim) .check.play tbody tr { animation: check-scan 700ms ease-in-out both; animation-delay: calc(var(--i) * var(--gap)); background: linear-gradient(90deg, transparent 0 40%, color-mix(in srgb, var(--accent) 24%, transparent) 50%, transparent 60%) 150% 0 / 250% 100% no-repeat; }
+  :global(.anim) .check.play .stamp { animation: check-stamp 320ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both; animation-delay: calc(var(--i) * var(--gap) + 560ms); transform-origin: left center; }
+  :global(.anim) .check.play .then { animation: check-fade 400ms ease-out both; animation-delay: calc(var(--i) * var(--gap) + 760ms); }
+  @keyframes check-scan { from { background-position: 150% 0; } to { background-position: -50% 0; } }
+  @keyframes check-stamp { from { opacity: 0; transform: scale(1.5); } }
+  @keyframes check-fade { from { opacity: 0; } }
+  @media (max-width: 639px) {
+    .check thead { position: absolute; clip-path: inset(50%); }
+    .check tr { display: block; padding: 1rem 0; border-bottom: 1px solid var(--rule); }
+    .check tr:last-child { border-bottom: 0; }
+    .check tbody :is(th, td) { display: block; width: auto; border: 0; padding: 0.15rem 0; }
+  }
+</style>

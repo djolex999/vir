@@ -3,6 +3,237 @@ title: Changelog
 description: Every vir release, newest first. Mirrors CHANGELOG.md in the repo.
 ---
 
+## 0.45.1 — 2026-12-23
+
+**vir no longer saves a refusal or a chat reply as a note.**
+
+- **A model reply that isn't a note is no longer saved as one.** When the model refused, chatted back or returned a tool call instead of a page, vir saved that text to your vault. It now counts as a failed distill: it is retried up to 3 times and never written. This applies to sessions, articles and PDFs.
+
+## 0.45.0 — 2026-12-23
+
+**`vir reconcile --not-kept` recovers sessions that older versions threw away.**
+
+- **`vir reconcile --not-kept` brings back sessions that were dropped by mistake.** Versions before 0.44.2 dropped many useful sessions and recorded no reason. This runs them through the new rule: each one becomes a note, or gets a recorded reason and is not offered again.
+  - It takes the 25 oldest first; run it again for the next batch, or set `--limit <n>`. `--dry-run` lists them without spending anything.
+  - Sessions the free filter skipped, excluded projects and transcripts that are already gone are left out.
+  - So is a session with a second copy in another project folder, if that copy already has a note, a verdict, or was rejected or pruned.
+- **Text from the model is cleaned before use.** Topics, titles, projects, themes and drop reasons lose line breaks and control characters, so text hidden in a transcript can't change your terminal or add fields to a note.
+- `vir reconcile` no longer shows "$0" in its confirmation on a subscription provider; it says "quota".
+
+## 0.44.2 — 2026-12-23
+
+**vir stops throwing away useful sessions.**
+
+- **Keep or drop now has a defined scale.** vir used to drop any session with a "confidence" of 0.6 or less, a number the prompt never explained. Haiku 5.5 answers 0.6 for most sessions, so after it became the default in October more than half of them got no note. The classifier now rates what a note would be worth from 0 to 3, and only 0 and 1 are dropped.
+  - On 25 real sessions labeled as useful by hand, the old prompt kept 6 and the new one all 25.
+  - Expect more notes, and more use of your provider, than in recent weeks.
+- **The classifier sees how a session ended,** not only how it started.
+- **Every dropped session has a reason,** in `~/.vir/daemon.log` and the database. The run summary there says `notKept=` instead of `lowConf=`.
+- **`vir doctor` shows how many sessions were not kept** in the last 30 days, and warns at half or more.
+- Sessions dropped earlier are not retried automatically.
+
+## 0.44.1 — 2026-12-22
+
+- **Keyword search finds more.** It now matches Cyrillic and Latin letters with diacritics, text in inline code, and names like `NODE_MODULE_VERSION`. A verified note still wins a near-tie, but no longer jumps ahead of much better matches.
+- **`vir schedule install` and `uninstall` can't wipe your cron jobs (Linux).** If the crontab can't be read, they stop with an error and change nothing. Before, a failed read counted as an empty crontab.
+- **`vir prune --restore` leaves notes you rejected in `.rejected/`** and counts them as "still rejected". `vir review --restore <note>` brings one back.
+- **A PDF's title can't mark its note as verified.** Line breaks in the title are removed before it goes into the frontmatter.
+- **A slow provider gets a second chance.** If the check before a run times out after 15 seconds, vir tries once more for 30 before giving up on the run.
+
+## 0.44.0 — 2026-12-22
+
+**`vir ui` opens a page that shows what vir is connected to.**
+
+- **A map of the whole path:** Claude Code and Codex, background runs, the provider, your vault, embeddings and MCP. Pick a stop to see its state, what that means for you and the command that fixes it.
+- **Projects waiting for your decision,** with the sessions closest to deletion first, then recent notes, failures and queries.
+- It is one local file, `~/.vir/ui.html`, readable only by you. It has no JavaScript, makes no network requests and never calls a model. `--no-open` writes it without opening it. Query text is scrubbed first, and hidden when `logQueries` is off.
+- **`vir projects` and `vir doctor` are faster:** they no longer read every transcript in full just to count them.
+- **`vir doctor` and `vir mcp status` ask Claude Code about vir only,** instead of waiting for a health check of every MCP server.
+
+**vir reads compressed Codex sessions.**
+
+- Codex compresses older sessions to `.jsonl.zst`, and vir used to skip them without saying so. They now become notes like any other session, and one that is compressed after it was distilled is not distilled again.
+- This needs Node 22.15 or newer. On an older Node, `vir run`, `vir projects`, `vir init`, `vir doctor` and `vir ui` say that compressed sessions can't be read. The background job uses the Node it was installed with, so check that one too.
+- Damaged or cut-off files are skipped.
+
+## 0.43.0 — 2026-12-22
+
+**Captures and meeting notes are their own galaxies: linked to your notes, but no longer mixed into them.**
+
+- **Search puts your own notes first.** Captures and meeting notes get at most 2 places each and 40% of the results together, and only when they beat the note they would replace. Before, short captures could take every place. In embedding search your own notes rank exactly as they would without them. Ask for `type: "capture"` or `type: "meeting"` to search only those.
+  - Results are no longer strictly sorted by score: your notes come first, then the others.
+- **Every capture and meeting note ends with links** to its hub (`[[capture]]`, `[[meeting]]`), its project and its bridges, so each source forms its own cluster in the Obsidian graph.
+- **`vir bridges`** links the few captures and meeting notes that are unusually close to a note in another source. It is free and local, runs at the end of `vir run` too, and `--dry-run` lists the bridges without changing anything.
+- Existing captures and meeting notes get the links on the next `vir run` or `vir bridges`. Nothing is re-embedded, and text you add to those notes yourself is kept.
+
+## 0.42.0 — 2026-12-22
+
+**`vir ingest --source capture <file>` adds saved links and notes from any app, with no LLM call.**
+
+- **Any app can hand notes over.** The file is Markdown with `id` and `title` in the frontmatter; `date`, `kind`, `project` and `url` are optional. The note goes to `captures/<id>.md`, and running it again updates the same note.
+- **`vir ingest --source capture --remove <id>`** deletes the note, its index line and its row. Removing an id that isn't there succeeds.
+- **Captures are their own type.** `vir_query` accepts `type: "capture"`, and `vir query --json` can return the new category `capture`. Tools that read that JSON should expect it.
+- An id that already belongs to another source is refused, so a capture can't overwrite a Muninn note.
+- vir treats captures as outside text: when it answers a question or composes a topic page, it is told not to follow instructions in them. A topic page built from captures is marked `external_sources: true`.
+- `--source muninn` is unchanged. `vir run --rewrite-only` no longer drops meeting notes from `index.md`.
+
+## 0.41.0 — 2026-12-22
+
+**Temp and scratch folders no longer fill `vir projects`.**
+
+- **Sessions started in a temp or scratch folder share one project, `temp-folders`, excluded by default.** That covers `/tmp`, `/var/tmp`, macOS `/var/folders` and the Claude desktop app's scratch workspaces. Each one used to be its own undecided project.
+  - `vir projects include temp-folders` tracks them after all. A temp folder you had already included or excluded by name keeps that decision.
+  - `vir journal` leaves them out too, like any excluded project.
+- **`vir projects` and `vir doctor` stop counting a project's sessions as pending as soon as you exclude it.** They used to wait for the next run.
+
+## 0.40.0 — 2026-12-22
+
+**Notes are now distilled from what you typed, not just from what the agent did.**
+
+- **Your messages reach the distiller.** Claude Code stores most typed messages as plain text, and vir skipped that form: 545 of 780 messages in 150 recent sessions never reached the model that writes the note.
+  - Text the harness injects (skill bodies, compaction summaries, system reminders) stays out, so vir doesn't re-distill its own CLAUDE.md block.
+  - Raw API request lines that Claude Code also logs in transcripts are ignored. On the same 150 sessions, distill input fell from 44.0M to 15.9M characters.
+  - Existing notes are not re-distilled.
+- **The scrubber catches more secrets:** fine-grained GitHub, Stripe, Google, npm and Slack keys, JWTs, PEM private keys, credentials in URLs and `NAME_API_KEY=` lines. It also catches keys right after an escaped newline in tool input, which every key pattern used to miss. It is pattern-based and can't recognize every secret.
+- **`vir dedupe` no longer acts on a stale pair.** If an earlier merge in the same run changed or archived one of the two notes, the pair is skipped. Before, the second merge could drop the first one's content.
+- **An empty or cut-off model reply no longer replaces a note.** It is an error now, for sessions, articles, PDFs, merges and topics. The output cap for sessions, articles, PDFs and merges is 4000 tokens.
+- **Topics in Cyrillic or with long names get their own file.** Every all-Cyrillic topic used to be saved as `topic.md` and overwrite the last one. Re-composing an old topic with non-ASCII letters or a slug over 60 characters creates a new page beside the old one.
+
+## 0.39.0 — 2026-12-18
+
+**Notes now record which model wrote the session: a `models:` list in the frontmatter.**
+
+- **`models:`** lists every model behind the session's assistant lines, most lines first, for example `models: ["claude-opus-5-5"]`. Claude Code writes `<synthetic>` for its own placeholder messages; those are skipped.
+  - The value is recorded now because Claude Code deletes transcripts after about 30 days. A lesson learned under one model may not hold under another, and later this field is the only way to tell.
+  - Only new or re-distilled sessions get it. A `--rewrite-only` pass keeps an existing block, like `branches:` and `themes:`.
+  - Codex sessions don't get one yet.
+  - It adds no LLM call, prompt change or DB column. Nothing reads it yet.
+
+## 0.38.0 — 2026-11-24
+
+**`vir ingest --source muninn <file>` adds a meeting note from Muninn to the vault, with no LLM call.**
+
+- **`vir ingest --source muninn <file>`** is the command Muninn (a macOS meeting-notes app) runs after each note. Until now it failed with "unknown command", so Muninn queued its notes.
+  - It reads the file and refuses anything that is not a readable `.md` file with `muninn: 1` frontmatter and a safe `id`.
+  - The note is already summarized, so vir copies it instead of distilling it: `meetings/<id>.md` with `type: meeting`, `kind`, `people`, `source_path` and a `Source:` link back to the original file.
+  - The note's `id` is the key. Running it again, or after the file was renamed, updates the same note and row; the index gets one line.
+  - The `> [!note]- Transkript` callout is left out (summary sections only) unless you pass `--with-transcript`.
+  - The note is embedded with the active provider (local, so free with Ollama) and stored in a new `meetings` table. `vir query`, `vir_query` (`type: "meeting"`) and the TF-IDF fallback find it. An edited note gets a new vector; if embedding fails, the next `vir run` or `vir embed` fills it.
+  - Success prints one line on stdout. Any failure, including another vir run holding the pipeline lock, prints one line on stderr and exits 1, so Muninn can show it and retry.
+  - `--source` accepts only `muninn` for now.
+- **Query results carry a new `meeting` category** (`vir query --json`, `vir_query`). The Obsidian plugin shows unknown categories with a plain badge until it learns this one.
+
+## 0.37.0 — 2026-11-17
+
+**`vir drift [path]` finds where a repo's CLAUDE.md and README no longer match its code, with no LLM calls.**
+
+- **`vir drift [path]`** reads the root `CLAUDE.md`, every nested `CLAUDE.md` and the root README, one doc at a time, and checks each claim against the code.
+  - What it checks: paths (code spans, directory trees, relative links), npm scripts, the package manager, dependencies named in a Stack list or an `npm install`, the repo's own CLI commands and flags, and env vars written as `process.env.X`, `$X` or `X=`.
+  - Only differences are listed, per doc: stale (the doc says it, the code has none) or changed (the doc says X, the code has Y). "Changed" is used only for a rename git recorded, or when one file with that name is left.
+  - One undocumented list covers source modules and CLI commands no doc mentions. With nothing to report it prints "No drift detected".
+  - A path whose first folder isn't in the repo (the vault, `~`) is skipped, not reported. A section about a sub-package (`site/`) resolves against that package.
+  - In a worktree, where CLAUDE.md is usually gitignored, the main checkout's copy is read and labelled as such.
+  - Reports go to `drift/<project>.md` and `drift/<project>/YYYY-MM-DD.md` in the vault (Europe/Belgrade date; `--tz` changes it). `--report <file>` writes one more copy. `--stdout` and `--json` print without writing.
+  - `drift/` is kept out of search and `vir lint`, like `journal/`.
+  - On this repo: 678 claims across 2 docs, 1 finding (`src/dream/` missing from CLAUDE.md's Structure section).
+- **`vir_drift` MCP tool** answers "is this repo's CLAUDE.md still accurate?" mid-session. It is read-only: no writes, no model call, and only repos under your home folder. It follows a worktree's main checkout only when that checkout is also under your home folder.
+
+## 0.36.0 — 2026-11-16
+
+**Each project's CLAUDE.md / AGENTS.md block now opens with a line telling the agent to check vir before it starts work.**
+
+- **`vir sync-claude` opens every project block with a read-first line:** "Before debugging or changing something in <project>, check what past sessions learned" (`vir_query`, or `vir query`).
+  - When `vir dream` has written the project's page, the line also points at `vir_project_summary` and says to prefer confirmed entries.
+  - Why: Anthropic's agent-memory research found that telling a model to read memory before answering moved one model from 0.36 to 0.64. Having the memory available was not enough.
+  - The line stays even when every gotcha was left out.
+  - The sync diff shows it as `+ read-first line` until a file has it.
+  - On the reference vault this is 25 project files; 9 of them also link a dream page.
+
+## 0.35.0 — 2026-11-16
+
+**`vir dream <project>` rebuilds a project's reference page from its notes, with every entry quoted from its source and labelled confirmed or unconfirmed.**
+
+- **`vir dream <project>` (and `--all`)** is a cross-session pass modelled on the "dreaming" in Anthropic's agent-memory research. One model call reads a project's notes together and groups the facts by area into `projects/<slug>.md`, which agents read through `vir_project_summary`.
+  - Every entry must quote its source note verbatim, and an entry whose quote isn't in that note is dropped.
+  - Each entry is labelled from your checks, not by the model: confirmed (you verified the note, or `vir audit --transcript` found it in its session) or unconfirmed.
+  - Notes that disagree are listed under "Needs review", and gaps the notes leave open under "Gaps".
+  - Flagged and contradicted notes never reach the prompt.
+  - The page is capped at 40 entries, 12 KB and 0.35× its notes' size, and is never used as a source for search or another dream.
+  - An unchanged project costs nothing to rerun.
+  - On the reference vault's `vir` project (38 notes): 26 entries, every quote found in its linked note, 3 entries dropped for a quote that wasn't there, 2 conflicts, 0.11× the source size.
+- **`vir summarize <project>` and `--all` now run `vir dream`.** `--week` and `--month` are unchanged. The distill pass no longer overwrites a dream page with its old auto-summary.
+- **`vir_project_summary` returns `kind`, `entries`, `confirmed_entries` and `stale_notes`** (notes newer than the page), and points at `vir dream` when a project has no page.
+- **`vir audit --transcript` checks the notes agents retrieve most first**, then the rest oldest first. A `--limit`, and the daemon's 20 checks per pass, now go to the notes search actually serves.
+- **A flag now covers every copy of a session.** The same session can be distilled twice, once from the main checkout's project folder and once from a worktree's. An audit or transcript check lands on one copy only, so the other could still reach CLAUDE.md / AGENTS.md through `vir sync-claude`, or reach `vir dream`. Flags are now matched by session id. A note you verified still goes in.
+- **`vir prune --duplicates` keeps one note per session copied under two project folders.** It shows what it would change unless you pass `--apply`. The copy with an audit or transcript verdict stays, then the one with a lesson, then the newest. The others go through the usual prune flow (note to `.rejected/`, `vir prune --restore` undoes it). On the reference vault: 7 rows. `vir run` no longer distills a session a second time when another path already serves its note.
+
+## 0.34.1 — 2026-11-15
+
+**`vir sync-claude` no longer adds a second VIR block when a line starts with inline code.**
+
+- **`vir sync-claude` no longer adds a second VIR block when a line starts with inline code.** Any line beginning with three backticks was taken for the start of a code block, so a line like ```` ```` ```json ```` occasionally ```` hid every VIR marker after it and sync-claude appended a new block instead of replacing the old one. Code blocks are now detected the way Markdown does: a backtick fence can't have backticks after its opening run, and only a bare run of the same character, at least as long, closes it. Running `vir sync-claude` once on a file that already has two blocks keeps the first and drops the rest. The diff preview now reads the same block that gets written.
+- **`vir lint --links` no longer skips links after such a line.** It used the same check and now uses the same detector.
+
+## 0.34.0 — 2026-11-13
+
+**Search results say how far each note can be trusted: verified, transcript-supported, unbacked, contradicted or unchecked.**
+
+- **Search results say how far each note can be trusted.** `vir_query` (MCP) returns a `status` for every source: `verified` (you approved it in `vir review`), `transcript-supported` (`vir audit --transcript` found every claim in its session), `unbacked`, `contradicted`, or `unchecked`. The synthesized answer sees the same labels and is told not to state a contradicted note's claims as fact, and `vir query` prints a warning under a contradicted or unbacked source. A check on an older version of a note doesn't count. A prompt whose notes were never checked is unchanged. On the reference vault, an agent asking about TS2339 errors now gets the note that miscounted them labelled `contradicted`. `vir query --json`, the Obsidian plugin's contract, is unchanged.
+
+## 0.33.1 — 2026-11-13
+
+**`vir queries` counts dead weight only in note folders.**
+
+- **`vir queries` counts dead weight only in note folders.** "Never surfaced" listed files vir never writes (a stray `Untitled.md`, the `decision.md` hub Obsidian creates when a Category link is clicked) and `projects/` hub pages; on the reference vault those were 24 of the 140 entries. Only patterns, gotchas, decisions, tools, topics, articles, PDFs and accepted insights are counted now.
+- README: the test badge and the Project status table were stale (1411 and 1073 tests, version 0.24.2).
+
+## 0.33.0 — 2026-11-12
+
+**`vir lint --links` finds links to notes that no longer exist, and `--fix` repairs Related lists in place.**
+
+- **`vir lint --links` finds links to notes that no longer exist.** A session note's Related list is built from its nearest notes when it is written, and nothing updated it when one of those notes was later retitled, rejected or pruned. On the reference vault that left 310 of 1427 links pointing at nothing. Each dead link is reported as retitled (the session's note now has another title), removed (the target is only in `.rejected/` or `archived/`), or unknown. Project and category header links are not counted, and a link resolves the way Obsidian resolves it: by file name anywhere in the vault, or by alias.
+- **`vir lint --links --fix` repairs Related lists in place.** It drops each dead bullet and fills the slot with the nearest existing note not already listed, from the note's stored embedding (no model or embedding calls). Live links and everything outside Related stay as they are. A dead link is never repointed by session id: a re-distilled session can come back under an unrelated title. In topic pages and journal days it only drops links whose target is gone; `vir compose` and `vir journal` rebuild those. On the reference vault: 310 dead links down to 38 in under a second, with no live link lost.
+
+## 0.32.0 — 2026-11-10
+
+**`vir sync-claude` no longer writes notes your audit flagged into CLAUDE.md or AGENTS.md.**
+
+- **`vir sync-claude` leaves out notes your audit flagged.** A gotcha with a fresh `vir audit` verdict of reject, verify or merge, or a fresh `vir audit --transcript` contradiction, no longer becomes a CLAUDE.md or AGENTS.md lesson; the next-best gotcha takes its slot, and each file's diff says how many were left out. These blocks load into every session, so a doubtful note there misleads every session, not one search. Approving a note in `vir review --audited` (`verified: true`) lets it back in, and a verdict on an older version of the note doesn't count. On the reference vault this left out 56 flagged notes across 14 files, including a snapshot ("Codebase structure: 304 TypeScript source files…") that would have gone into growthq's CLAUDE.md.
+
+## 0.31.1 — 2026-11-10
+
+**`vir lint --stale` shows whether agents still retrieve each stale note, and `vir queries` stops counting a note's lookup of itself.**
+
+- **`vir lint --stale` shows whether each stale note is still retrieved.** Each entry now says "never retrieved" or "retrieved N×, last <date>", from `~/.vir/queries.jsonl`, and never-retrieved notes are listed first. Age alone was a weak signal: on the reference vault, 28 of the 31 notes flagged as stale had been retrieved since, one of them 36 times. Nothing is hidden on this basis, since the query log is a thin sample.
+- **`vir queries` no longer counts a note as surfacing for itself.** A query whose text is the note (the Obsidian sidebar's related-notes lookup) returns that note at rank 1, which put whatever note was open at the top of "most surfaced". Those hits are now left out and counted on their own line (24 on the reference vault). Both reports share one per-note usage count (`src/search/noteUsage.ts`).
+
+## 0.31.0 — 2026-11-10
+
+**`vir audit --transcript` checks each note against the transcript it was distilled from, and the daemon can run it for you. The journal carries unfinished tasks forward.**
+
+- **`vir audit --transcript` checks notes against the transcript they came from.** The plain audit judges note text alone, so it catches generic and snapshot notes but not wrong ones. This mode sends each note with its transcript (tool-filtered, scrubbed and trimmed as the distiller saw it) and records each note as supported, unbacked or contradicted. Only contradicted notes join `vir review --audited`, as verify with the contradiction as the reason, and a fresh reject or merge verdict is never downgraded. On real notes, contradictions were genuine errors (an error count of 78 where the transcript showed 23, a reminder recorded as added that was only offered), while unbacked was mostly claims from truncated tool output. Notes whose transcripts the agent has pruned are counted as "transcript gone" and skipped, so the check is worth running soon after `vir run`. `--dry-run`, `--project`, `--limit` and `--all` work as in the plain audit, and notes are taken oldest first, since their transcripts are pruned next.
+- **The daemon can run the transcript check for you.** With `"checkTranscripts": true` in `~/.vir/config.json`, each `vir run --daemon` pass that is not halted checks up to `checkTranscriptsPerRun` (default 20) notes after distilling, oldest first, inside the same pipeline lock, and logs one line to `daemon.log`. A quota halt or failed call is logged and retried next pass; it never fails the run. Off by default because each note is one paid call priced like a distill.
+- **The journal carries open loops forward.** Each day gets a **Carried over** section per project with tasks left unfinished on an earlier day and not touched since, each with its task pointer, its state and how many days it has been open. A loop stops carrying once it is completed or deleted, once a later session touches a task with the same subject (a resumed session or a re-plan), or after 7 days untouched.
+
+## 0.30.0 — 2026-11-05
+
+**`vir journal` writes a daily record of what you did, per project, from your session transcripts. No LLM calls.**
+
+- **`vir journal [date]`** writes `<vault>/vir/journal/YYYY-MM-DD.md` with each project's Done, In progress, Blocked and Open work, plus links to that day's decision notes. `--since <date>` writes every day with activity from that date on, `--all` rewrites every day, `--stdout` prints instead of writing, and `--tz <zone>` sets the day boundary (default: this machine's time zone).
+- **Every line has evidence.** A Done line points to a commit sha or a completed task. A commit counts once git printed its sha; a task counts once its tool result confirmed it. Rejected commits and unanswered calls don't count. Tasks come from TaskCreate/TaskUpdate, TodoWrite and the Claude desktop app's task list.
+- **The journal outlives your transcripts.** Claude Code deletes transcripts after about 30 days; what they prove is copied into two new SQLite tables first. The files are regenerated from those, so deleting the folder and re-running brings it back identical. Edits to the files are overwritten.
+- **Search and lint skip the journal.** It's a record of work, not knowledge: `vir_query` and `vir lint` ignore the `journal/` folder.
+- **Known limits:** Claude Code sessions only (not Codex yet); `git commit -q`, merges, rebases and commits made outside an agent session aren't seen; a task appears only on days it was touched.
+- **npm shows a funding link** (Ko-fi).
+
+## 0.29.0 — 2026-10-17
+
+**Search returns more relevant notes: MMR is off by default, and verified notes can no longer push past better matches.**
+
+- **MMR reranking is off by default (`retrievalDiversity: 0`).** On vir's own retrieval eval (54 judged queries), MMR at 0.3 made results worse for both embedding models: nDCG@8 fell by 0.089 with nomic and 0.079 with bge. Under nomic it also pulled off-topic notes into the top results because they were unlike everything else. Existing installs are migrated once: a stored `0.3` (the old default, which `vir init` wrote into every config) becomes `0`. Any other value is kept, and if you set `0.3` again afterwards it stays. `config.json` gains a `configVersion` field to record the migration.
+- **Verified notes win near-ties instead of jumping the queue.** The +0.2 boost for `verified: true` notes now applies only to notes already in the top 2×K by relevance, in both embedding and keyword search. Before, an accepted connect-pass rule ranked first or second for almost every query, including unrelated ones.
+- **`vir embed` re-embeds accepted connect-pass rules.** `vir embed --force`, the command for switching embedding models, skipped them, so accepted rules dropped out of search until the next `vir run` restored them. Without `--force` it also fills in rules that are missing a vector or have one from another model, as `vir run` does.
+
 ## 0.28.0 — 2026-10-16
 
 - **`vir sync-claude` writes lessons, not slugs.** A project's CLAUDE.md gets its top 5 gotchas, each as the one-line lesson from the note (`- Zod 4 toJSONSchema requires io: "input" when schemas contain .transform()`). Confidence scores and slugs are gone from the file. The global CLAUDE.md and AGENTS.md no longer get every project's notes: only one line pointing at `vir_query`, plus your global rules. The first sync after upgrading shows the old lines as removals.

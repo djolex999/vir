@@ -34,6 +34,10 @@ vir sync-claude --agents-only # only AGENTS.md
 vir sync-claude --backfill-lessons  # first write lessons for older gotchas (paid, asks first)
 ```
 
+Each project's block opens with a line telling the agent to check vir before it debugs or changes something there, and points at the project's reference page if it has one. Anthropic's agent-memory research found that telling a model to read its memory first mattered more than having the memory available.
+
+Notes that `vir audit` or `vir audit --transcript` flagged stay out until you approve them in `vir review --audited`; the diff says how many were left out.
+
 Each gotcha's line is the lesson the distiller wrote for it: one sentence, phrased as the rule. Gotchas distilled before that existed fall back to a line read out of the note, which is sometimes background rather than the gotcha. `--backfill-lessons` fixes those without re-distilling: one cheap classify-model call per gotcha that has no lesson yet, after a cost prompt (`--yes` skips it). A note where the model finds no rule keeps its extracted line and isn't asked again.
 
 vir writes only between `<!-- VIR:START -->` and `<!-- VIR:END -->` markers. The rest of the file is preserved byte-for-byte; if there's no block yet, one is appended. Nothing is written without you seeing the diff, unless you pass `--force`.
@@ -71,25 +75,71 @@ Verdicts are suggestions. The audit only writes to the database; `vir review --a
 
 Before trusting it, the rejects were measured: on real later-session questions, Claude answered with and without the rejected notes. Of 34 affected answers, 32 were unchanged, and every worse one traced to retrieval noise, not a lost fact. Details are in the [changelog](/docs/changelog/).
 
+### Check notes against their sessions
+
+The audit above judges a note by its text, so it finds generic notes but not wrong ones. `--transcript` sends each note together with the session it came from:
+
+```bash
+vir audit --transcript --dry-run   # notes and estimated cost
+vir audit --transcript             # supported, unbacked or contradicted
+```
+
+Contradicted notes join `vir review --audited`. The ones agents retrieve most are checked first. It needs the transcript, and Claude Code deletes those after about 30 days, so run it soon after `vir run`, or set `"checkTranscripts": true` to have the background job check up to 20 notes per run. Each note is one paid call, priced like a distill.
+
 ## Lint and dedupe
 
 ```bash
-vir lint                    # orphans, stale, contradictions, strays, legacy Related
+vir lint                    # every check below, plus strays and legacy Related
 vir lint --orphans          # free
-vir lint --stale            # free
+vir lint --stale            # free; says how often each note is still retrieved
+vir lint --links            # free: links to notes that are gone
+vir lint --links --fix      # drop them, fill Related from the nearest notes
 vir lint --contradictions   # a Haiku call per pair
 vir dedupe                  # interactive near-duplicate merge
 ```
 
 Dedupe losers go to `archived/`. Merge winners are re-embedded so retrieval matches their new content.
 
+The same session can be distilled twice when a git worktree copies it to a second project folder. `vir prune --duplicates` shows those pairs and keeps one note each with `--apply`; `vir prune --restore` undoes it.
+
+## Project reference pages
+
+```bash
+vir dream <project>            # rebuild projects/<slug>.md
+vir dream --all --dry-run      # which projects, how many notes, what it costs
+```
+
+One model call reads a project's notes together and groups the facts by area. Every entry has to quote its source note word for word, and an entry whose quote isn't in that note is dropped. Entries are marked **confirmed** (you verified the note, or its session backs it up) or **unconfirmed**; the label comes from your checks, never from the model. Notes that disagree are listed under "Needs review".
+
+Agents read the page through `vir_project_summary`. It's capped at 40 entries, is never used as a source for search, and costs nothing to rerun while the notes are unchanged. Projects with fewer than five notes are skipped.
+
+## Daily journal
+
+```bash
+vir journal                     # today
+vir journal 2026-12-22          # one day
+vir journal --since 2026-12-01  # every day with activity since then
+```
+
+One file per day in `journal/`, with each project's finished, in-progress, blocked and open work. No model is involved, and every finished line points at a commit or a completed task. Unfinished tasks carry over until they're done, dropped, or untouched for seven days. The facts are copied into vir's database first, so the journal outlives the transcripts. Edits to the files are overwritten.
+
+It covers Claude Code sessions, not Codex yet, and doesn't see `git commit -q`, merges, rebases or commits made outside a session.
+
+## Docs drift
+
+```bash
+vir drift              # this repo
+vir drift --stdout     # print instead of writing the report
+```
+
+Checks every claim in the repo's CLAUDE.md files and root README against the code: paths, npm scripts, the package manager, dependencies, the repo's own commands and flags, and env vars. It lists only what differs, as **stale** (the code has none), **changed** (renamed) or undocumented. No model, no writes to your repo; the report goes to `drift/` in your notes. Agents can ask for the same thing mid-session with `vir_drift`.
+
 ## Syntheses
 
 ```bash
 vir compose "<topic>"          # one topic page from related notes → topics/
-vir summarize <project>        # per-project summary → projects/
 vir summarize --week [N]       # period digest → summaries/ (never indexed)
 vir summarize --month [N]
 ```
 
-All take `--dry-run` (sources + cost, no call). `compose` and the period digests also take `--yes`.
+`vir summarize <project>` still works and runs `vir dream`. All take `--dry-run` (sources + cost, no call). `compose` and the period digests also take `--yes`.

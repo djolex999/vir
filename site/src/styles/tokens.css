@@ -1,100 +1,149 @@
 @import "tailwindcss";
 
+/* Same palette as the page `vir ui` opens (src/dashboard/render.ts), so the
+   site and the tool read as one product. */
 :root {
   --paper: #faf9f7;
-  --paper-2: #f2f0ec;
+  --soft: #f2f0ec;
+  --card: #ffffff;
   --ink: #141317;
-  --ink-muted: #5c5a63;
+  --muted: #5c5a63;
   --rule: #e3e0da;
   --accent: #7c6af7;
-  --accent-text: #6252e0; /* 5.2:1 on paper — use for any text in accent */
-  --accent-wash: color-mix(in srgb, #7c6af7 8%, transparent);
+  --accent-text: #6252e0; /* 5.2:1 on paper: use for any text in accent */
+  --button: #6252e0;
+  --on-button: #ffffff;
+  --ok: #17694a;
+  --bad: #a3202f;
   --code-bg: #16161f;
-  --card: #ffffff;
-  --shadow: rgba(20, 19, 23, 0.35);
-  --graph-link: #141317;
+  /* data dots: the four note categories run core to rim like the logo */
+  --note-1: #0e9fb8;
+  --note-2: #2f8fd6;
+  --note-3: #4b74e6;
+  --note-4: #6252e0;
+  --dot-empty: #8f8b9c;
+  --dot-left: #b3aebb;
+  --dot-noise: #cbc6cd;
   color-scheme: light;
 }
 
-/* Dark: same accent, paper becomes near-black, ink becomes off-white.
-   Applies via system preference, or explicitly via data-theme on <html>. */
+/* Applies via system preference, or explicitly via data-theme on <html>. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --paper: #0f0f14;
-    --paper-2: #16161d;
+    --soft: #1b1b23;
+    --card: #16161d;
     --ink: #e8e8f0;
-    --ink-muted: #9b99a8;
-    --rule: #26262f;
-    --accent-text: #a79dff; /* 7.9:1 on #0f0f14 */
-    --accent-wash: color-mix(in srgb, #7c6af7 14%, transparent);
+    --muted: #a3a1b0;
+    --rule: #2c2c37;
+    --accent-text: #a79dff;
+    --button: #a79dff;
+    --on-button: #0f0f14;
+    --ok: #6fdcb0;
+    --bad: #ff9aa5;
     --code-bg: #0a0a0f;
-    --card: #14141a;
-    --shadow: rgba(0, 0, 0, 0.6);
-    --graph-link: #e8e8f0;
+    --note-1: #22d3ee;
+    --note-2: #40b0f1;
+    --note-3: #5e8df4;
+    --note-4: #8d7dff;
+    --dot-empty: #908da0;
+    --dot-left: #6d6a7e;
+    --dot-noise: #57546a;
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --paper: #0f0f14;
-  --paper-2: #16161d;
+  --soft: #1b1b23;
+  --card: #16161d;
   --ink: #e8e8f0;
-  --ink-muted: #9b99a8;
-  --rule: #26262f;
+  --muted: #a3a1b0;
+  --rule: #2c2c37;
   --accent-text: #a79dff;
-  --accent-wash: color-mix(in srgb, #7c6af7 14%, transparent);
+  --button: #a79dff;
+  --on-button: #0f0f14;
+  --ok: #6fdcb0;
+  --bad: #ff9aa5;
   --code-bg: #0a0a0f;
-  --card: #14141a;
-  --shadow: rgba(0, 0, 0, 0.6);
-  --graph-link: #e8e8f0;
+  --note-1: #22d3ee;
+  --note-2: #40b0f1;
+  --note-3: #5e8df4;
+  --note-4: #8d7dff;
+  --dot-empty: #908da0;
+  --dot-left: #6d6a7e;
+  --dot-noise: #57546a;
   color-scheme: dark;
 }
 
 @theme {
   --color-paper: var(--paper);
-  --color-paper-2: var(--paper-2);
+  --color-soft: var(--soft);
+  --color-card: var(--card);
   --color-ink: var(--ink);
-  --color-ink-muted: var(--ink-muted);
+  --color-muted: var(--muted);
   --color-rule: var(--rule);
   --color-accent: var(--accent);
   --color-accent-text: var(--accent-text);
-  --color-accent-wash: var(--accent-wash);
-  --color-code: var(--code-bg);
-  --color-card: var(--card);
-  --font-display: "Instrument Serif", Georgia, serif;
   --font-sans: "Inter Variable", system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
 }
 
-html {
-  background: var(--paper);
-  color: var(--ink);
-  scroll-behavior: smooth;
+@layer base {
+  html { background: var(--paper); color: var(--ink); scroll-behavior: smooth; scroll-padding-top: 5rem; overflow-x: clip; }
+  body {
+    font-family: var(--font-sans);
+    font-size: 17px;
+    line-height: 1.6;
+    font-optical-sizing: auto;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3 { font-weight: 650; letter-spacing: -0.02em; text-wrap: balance; }
+  h1 { font-size: clamp(2.6rem, 1.6rem + 3.6vw, 4.5rem); line-height: 1; letter-spacing: -0.045em; font-weight: 700; }
+  h2 { font-size: clamp(1.75rem, 1.35rem + 1.5vw, 2.5rem); line-height: 1.08; letter-spacing: -0.032em; }
+  h3 { font-size: 1.125rem; line-height: 1.35; letter-spacing: -0.012em; }
+  p { text-wrap: pretty; }
+  :focus-visible { outline: 2px solid var(--accent-text); outline-offset: 3px; }
 }
-body {
-  font-family: var(--font-sans);
-  font-size: 17px;
-  line-height: 1.6;
-  -webkit-font-smoothing: antialiased;
-}
-.prose { max-width: 62ch; }
-.prose a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
-.eyebrow {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
-}
-.section { padding-block: 4.5rem; }
-@media (min-width: 768px) { .section { padding-block: 6.5rem; } }
-.container { max-width: 1120px; margin-inline: auto; padding-inline: 1.25rem; }
-@media (min-width: 768px) { .container { padding-inline: 2.5rem; } }
 
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@layer components {
+  /* not `container`: Tailwind has a utility by that name and it wins */
+  .wrap { max-width: 1280px; margin-inline: auto; padding-inline: 1.25rem; }
+  @media (min-width: 768px) { .wrap { padding-inline: 2.5rem; } }
 
-.reveal { opacity: 0; transform: translateY(8px); transition: opacity 400ms ease, transform 400ms ease; }
-.reveal.is-in { opacity: 1; transform: none; }
+  .lead { color: var(--muted); max-width: 60ch; }
+  .link { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  .link:hover { text-decoration-thickness: 2px; }
+  .cmd { white-space: nowrap; font-family: var(--font-mono); font-size: 0.88em; color: var(--ink); font-variant-ligatures: none; }
+
+  .btn {
+    display: inline-flex; align-items: center; min-height: 44px; padding: 0 1.15rem;
+    border-radius: 8px; font-weight: 600; font-size: 0.98rem;
+    background: var(--button); color: var(--on-button);
+  }
+  .btn:hover { filter: brightness(1.08); }
+  .btn-quiet { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--muted); }
+  .btn-quiet:hover { background: var(--soft); filter: none; }
+
+  .table { width: 100%; border-collapse: collapse; text-align: left; }
+  .table th, .table td { padding: 0.9rem 1rem 0.9rem 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  .table thead th { font-size: 0.88rem; font-weight: 500; color: var(--muted); padding-top: 0; }
+  .table tbody th { font-weight: 600; }
+  .table tbody tr:last-child > * { border-bottom: 0; }
+}
+
+/* Motion. Every animation starts from a finished, readable page: the base
+   state is the final state, and only `html.anim` (set in Base.astro when
+   scripts run and motion is allowed) hides a sequence until it plays. */
+.anim .seq:not(.play) .step { opacity: 0; }
+.anim .seq.play .step { animation: step-in 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--i, 0) * var(--gap, 90ms)); }
+@keyframes step-in { from { opacity: 0; transform: translateY(10px); } }
+
+@view-transition { navigation: auto; }
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .reveal { opacity: 1; transform: none; transition: none; }
+  @view-transition { navigation: none; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .motion-toggle { display: none !important; }
 }
+html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="off"] *::after { animation: none !important; transition: none !important; }

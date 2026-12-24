@@ -1,22 +1,26 @@
 ---
 import Logo from "./Logo.astro";
-import { GITHUB_URL, NPM_URL } from "../consts";
+import { GITHUB_URL } from "../consts";
 ---
-<header class="sticky top-0 z-40 border-b border-rule bg-paper/85 backdrop-blur">
-  <nav class="container flex h-14 items-center justify-between" aria-label="Primary">
-    <a href="#top" class="group flex items-center gap-2 text-ink">
-      <Logo />
-      <span class="font-display text-2xl leading-none">vir</span>
-    </a>
-    <ul class="flex items-center gap-3 font-mono sm:gap-5 text-[0.8rem] text-ink-muted">
-      <li class="hidden sm:block"><a class="hover:text-ink" href="#how">How it works</a></li>
-      <li><a class="hover:text-ink" href="/docs/">Docs</a></li>
-      <li><a class="hover:text-ink" href="#install">Install</a></li>
-      <li><a class="hover:text-ink" href={GITHUB_URL}>GitHub</a></li>
-      <li><a class="hover:text-ink" href={NPM_URL}>npm</a></li>
+<header class="nav">
+  <nav class="wrap nav-in" aria-label="Primary">
+    <a href="/" class="group nav-brand"><Logo /><span>vir</span></a>
+    <ul class="nav-links">
+      <li class="nav-wide"><a href="/#how">How it works</a></li>
+      <li><a href="/docs/">Docs</a></li>
+      <li class="nav-wide"><a href="/vault/">Example notes</a></li>
+      <li><a href="/#install">Install</a></li>
+      <li><a href={GITHUB_URL}>GitHub</a></li>
+      <li class="motion-toggle">
+        <button type="button" data-motion-toggle class="nav-icon" aria-pressed="false" aria-label="Pause animations" title="Pause animations">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path class="motion-pause" d="M6 4h4v16H6zM14 4h4v16h-4z" /><path class="motion-play" d="M7 4l13 8-13 8z" />
+          </svg>
+        </button>
+      </li>
       <li>
-        <button type="button" data-theme-toggle class="flex h-7 w-7 items-center justify-center border border-rule text-ink-muted hover:text-ink" aria-label="Toggle dark mode" title="Toggle dark mode">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <button type="button" data-theme-toggle class="nav-icon" aria-label="Switch between light and dark" title="Switch between light and dark">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
             <path class="theme-sun" d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/><circle class="theme-sun" cx="12" cy="12" r="4"/>
             <path class="theme-moon" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a7 7 0 1 0 10.5 10.5z"/>
           </svg>
@@ -27,7 +31,20 @@ import { GITHUB_URL, NPM_URL } from "../consts";
 </header>
 
 <style is:global>
-  .theme-moon { display: none; }
+  .nav { position: sticky; top: 0; z-index: 40; background: color-mix(in srgb, var(--paper) 88%, transparent); backdrop-filter: blur(10px); }
+  .nav-in { display: flex; height: 4rem; align-items: center; justify-content: space-between; }
+  .nav-brand { display: flex; align-items: center; gap: 0.5rem; font-size: 1.35rem; font-weight: 700; letter-spacing: -0.04em; color: var(--ink); }
+  .nav-links { display: flex; align-items: center; gap: 0.35rem; font-size: 0.95rem; }
+  .nav-links a { display: block; padding: 0.6rem 0.5rem; color: var(--muted); }
+  .nav-links a:hover { color: var(--ink); }
+  .nav-icon { display: flex; width: 2.25rem; height: 2.25rem; align-items: center; justify-content: center; border-radius: 8px; color: var(--muted); cursor: pointer; }
+  .nav-icon:hover { color: var(--ink); background: var(--soft); }
+  @media (max-width: 767px) { .nav-wide { display: none; } }
+  @media (max-width: 400px) { .nav-links { gap: 0; } .nav-links a { padding-inline: 0.4rem; } .nav-icon { width: 2rem; } }
+  @media (min-width: 768px) { .nav-links { gap: 0.75rem; } }
+  .theme-moon, .motion-play { display: none; }
+  :root[data-motion="off"] .motion-play { display: block; }
+  :root[data-motion="off"] .motion-pause { display: none; }
   :root[data-theme="dark"] .theme-moon { display: block; }
   :root[data-theme="dark"] .theme-sun { display: none; }
   @media (prefers-color-scheme: dark) {
@@ -37,14 +54,32 @@ import { GITHUB_URL, NPM_URL } from "../consts";
 </style>
 
 <script>
-  const btn = document.querySelector<HTMLButtonElement>("[data-theme-toggle]");
   const root = document.documentElement;
+  const save = (k: string, v: string) => {
+    try {
+      localStorage.setItem(k, v);
+    } catch {
+      // Storage blocked: the choice still holds for this page.
+    }
+  };
   const isDark = () =>
     root.dataset.theme === "dark" ||
     (root.dataset.theme !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-  btn?.addEventListener("click", () => {
+  document.querySelector("[data-theme-toggle]")?.addEventListener("click", () => {
     const next = isDark() ? "light" : "dark";
     root.dataset.theme = next;
-    try { localStorage.setItem("vir-theme", next); } catch {}
+    save("starlight-theme", next);
+    document.dispatchEvent(new Event("vir:theme"));
+  });
+
+  const motion = document.querySelector<HTMLButtonElement>("[data-motion-toggle]");
+  const show = () => motion?.setAttribute("aria-pressed", String(root.dataset.motion === "off"));
+  show();
+  motion?.addEventListener("click", () => {
+    const next = root.dataset.motion === "off" ? "on" : "off";
+    root.dataset.motion = next;
+    save("vir-motion", next);
+    show();
+    document.dispatchEvent(new Event("vir:motion"));
   });
 </script>

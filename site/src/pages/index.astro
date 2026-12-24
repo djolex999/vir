@@ -6,10 +6,12 @@ import Problem from "../components/Problem.astro";
 import LoopDiagram from "../components/LoopDiagram.astro";
 import Alternatives from "../components/Alternatives.astro";
 import NoteAnatomy from "../components/NoteAnatomy.astro";
-import ThreeInputs from "../components/ThreeInputs.astro";
+import Inputs from "../components/Inputs.astro";
+import VaultGraph from "../components/VaultGraph.astro";
+import Trust from "../components/Trust.astro";
+import FreeTools from "../components/FreeTools.astro";
 import QueryAndMcp from "../components/QueryAndMcp.astro";
 import NoBenchmark from "../components/NoBenchmark.astro";
-import YourNumbers from "../components/YourNumbers.astro";
 import Cost from "../components/Cost.astro";
 import Install from "../components/Install.astro";
 import Follow from "../components/Follow.astro";
@@ -24,20 +26,22 @@ if (MEASURE.length > 0) {
 ---
 
 <Base
-  title="vir — Karpathy's LLM Wiki, built from your Claude Code and Codex sessions"
-  description="vir reads your Claude Code and Codex transcripts, filters out the noise, and writes typed markdown notes you own: Obsidian-native, or just a folder. Retroactively, in one run."
+  title="vir: Karpathy's LLM Wiki, built from your Claude Code and Codex sessions"
+  description="vir reads your Claude Code and Codex transcripts, filters out the noise, and writes typed markdown notes you own, in Obsidian or just a folder. It works on the sessions you already have."
 >
   <Nav />
   <main id="main">
-    <Hero stats={stats} />
+    <Hero />
     <Problem />
     <LoopDiagram />
-    <Alternatives />
     <NoteAnatomy />
-    <ThreeInputs />
     <QueryAndMcp />
+    <Trust />
+    <VaultGraph />
+    <Inputs />
+    <FreeTools />
+    <Alternatives />
     <NoBenchmark />
-    <YourNumbers />
     <Cost />
     <Install />
     <Follow stats={stats} />

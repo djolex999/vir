@@ -1,25 +1,27 @@
 ---
-import { NUMBERS } from "../consts";
-const measured = NUMBERS.costTotal !== null && NUMBERS.costMedian !== null && NUMBERS.costP90 !== null;
-const steps = [
-  { when: "60 seconds", what: "npm install -g, then vir init — a wizard: provider, models, vault path.", cost: "Free." },
-  { when: "One run", what: "Months of history become a vault.", cost: `${NUMBERS.costTotal} for ${NUMBERS.costSessions} sessions over ${NUMBERS.costWindow}, on the Anthropic API. On a Claude subscription via the claude-cli provider: no API spend at all.` },
-  { when: "Ongoing", what: "vir schedule install registers a daemon that keeps the vault current.", cost: `Median ${NUMBERS.costMedian} per session, ${NUMBERS.costP90} at the 90th percentile.` },
-];
+import Section from "./Section.astro";
+import { NUMBERS as N } from "../consts";
+const measured = N.costHaikuMedian !== null && N.costHaikuP90 !== null && N.costSonnetMedian !== null && N.costSonnetP90 !== null;
 ---
 {measured && (
-  <section class="section container">
-    <p class="eyebrow reveal">What it costs you</p>
-    <h2 class="reveal mt-3 font-display text-4xl leading-tight md:text-5xl">Time and money, up front.</h2>
-    <ol class="reveal mt-12 border-t border-rule">
-      {steps.map((s) => (
-        <li class="grid gap-2 border-b border-rule py-6 md:grid-cols-[10rem_1fr_1fr] md:gap-8">
-          <span class="font-mono text-[0.8rem] uppercase tracking-[0.08em] text-ink-muted">{s.when}</span>
-          <span>{s.what}</span>
-          <span class="text-ink-muted">{s.cost}</span>
-        </li>
-      ))}
-    </ol>
-    <p class="prose reveal mt-6 text-[0.95rem] text-ink-muted"><code class="font-mono text-ink">vir run --dry-run</code> estimates your own history before you commit to a full run; <code class="font-mono text-ink">vir cost</code> reports what you actually spent.</p>
-  </section>
+  <Section title="What it costs.">
+    <p class="lead" slot="lead">
+      vir is free. The model that writes the notes is not, unless you already pay for one. <code class="cmd">vir run --dry-run</code> prices your own history before you spend anything.
+    </p>
+    <table class="table seq">
+      <thead><tr><th scope="col">How you run it</th><th scope="col">What you pay</th></tr></thead>
+      <tbody>
+        <tr class="step" style="--i:0"><th scope="row">On your Claude plan</th><td>No API bill. It uses your plan’s limits, at most 25 sessions per run. {N.subscriptionSessions} of my sessions were written up this way.</td></tr>
+        <tr class="step" style="--i:1"><th scope="row">On your ChatGPT plan</th><td>No API bill either, through Codex. Experimental.</td></tr>
+        <tr class="step" style="--i:2"><th scope="row">On the Anthropic API</th><td>Per session I paid a median of {N.costHaikuMedian} with Haiku 4.5 and {N.costSonnetMedian} with Sonnet 5; one in ten cost more than {N.costHaikuP90} and {N.costSonnetP90}. Haiku 5.5, the default now, costs about a tenth of Haiku 4.5 per token.</td></tr>
+      </tbody>
+    </table>
+    <p class="cost-more"><a class="link" href="/docs/providers-and-cost/">Compare providers and cost controls</a></p>
+  </Section>
 )}
+
+<style>
+  .cost-more { margin-top: 1.25rem; }
+  td { color: var(--muted); }
+  th[scope="row"] { width: 34%; }
+</style>

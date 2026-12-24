@@ -32,9 +32,12 @@ description: Every key in ~/.vir/config.json.
 | `distillPdfs` | `true` | Gate for the PDF phase when `pdfsDir` is set |
 | `embeddingProvider` | — | `ollama` \| `local` \| `none`. Unset = auto-detect |
 | `retrievalDiversity` | `0` | MMR diversity weight, 0–1; 0 = pure relevance |
+| `checkTranscripts` | `false` | After each background run, check notes against their sessions (`vir audit --transcript`). Off by default: each note is a paid call |
+| `checkTranscriptsPerRun` | `20` | How many notes that checks per run |
 | `logQueries` | `true` | Append retrievals to `~/.vir/queries.jsonl` |
 | `connectMaxCandidates` | `10` | Most LLM calls one `vir connect` run may make (one per candidate rule) |
 | `notifications` | `true` | Desktop notifications from the daemon |
+| `configVersion` | set by vir | Records which one-time config migrations have run. Leave it alone |
 | `pricing` | built-in | Per-provider `{ "<model>": { "inputPer1M", "outputPer1M" } }` overrides |
 
 Secrets never print in full; `vir doctor` and `vir status` mask them.
@@ -48,5 +51,6 @@ Secrets never print in full; `vir doctor` and `vir status` mask them.
 ~/.vir/daemon.log         plain-text run log
 ~/.vir/queries.jsonl      retrieval log, rotates at 5 MB
 ~/.vir/vir.lock           run lock (pidfile)
+~/.vir/ui.html            the page `vir ui` writes, readable only by you
 ~/.vir/embedder/          local embedding provider, if installed
 ```

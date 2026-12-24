@@ -8,7 +8,7 @@ export interface SampleNote {
 
 // Hand-written for the site, in the exact shape src/pipeline/writer.ts emits.
 // If writer.ts frontmatter or the distiller's section headings change, these
-// must change with it.
+// must change with it. `lesson:` is written for gotchas only.
 export const NOTES: SampleNote[] = [
   {
     category: "gotcha",
@@ -20,13 +20,16 @@ aliases:
 category: gotcha
 project: "growthq"
 session_id: 4f2a9c31-7d0e-4b8a-9c55-1e2f3a4b5c6d
-date: 2026-06-01T09:14:22.000Z
+date: 2026-12-19T09:14:22.000Z
 confidence: 0.86
+lesson: "Read the code field in a Kie.ai response body before trusting res.ok; failures arrive as HTTP 200."
 themes:
   - "kie-error-handling"
   - "retry-safety"
 branches:
   - "fix/blank-posts"
+models:
+  - "claude-opus-5-5"
 ---
 Project: [[growthq]]
 Category: [[gotcha]]
@@ -60,13 +63,15 @@ aliases:
 category: pattern
 project: "vizita"
 session_id: 9b17e0d4-2c6a-4f1b-8e3d-5a7b9c0d1e2f
-date: 2026-05-19T14:02:08.000Z
+date: 2026-12-20T14:02:08.000Z
 confidence: 0.91
 themes:
   - "offline-sync"
   - "conflict-handling"
 branches:
   - "main"
+models:
+  - "claude-sonnet-5-5"
 ---
 Project: [[vizita]]
 Category: [[pattern]]
@@ -100,13 +105,15 @@ aliases:
 category: decision
 project: "growthq"
 session_id: c3d8a5f2-9e1b-4d7c-a6f0-3b8e2d1c4a95
-date: 2026-04-27T20:41:55.000Z
+date: 2026-12-21T20:41:55.000Z
 confidence: 0.94
 themes:
   - "auth"
   - "xss-surface"
 branches:
   - "feat/refresh-tokens"
+models:
+  - "claude-opus-5-5"
 ---
 Project: [[growthq]]
 Category: [[decision]]
@@ -140,13 +147,15 @@ aliases:
 category: tool
 project: "vir"
 session_id: 71ac4e9b-5d3f-4a2e-b8c1-6f9e0a7d2b43
-date: 2026-07-08T11:23:40.000Z
+date: 2026-12-22T11:23:40.000Z
 confidence: 0.88
 themes:
   - "embeddings"
   - "local-first"
 branches:
   - "main"
+models:
+  - "claude-sonnet-5-5"
 ---
 Project: [[vir]]
 Category: [[tool]]

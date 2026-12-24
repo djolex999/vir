@@ -29,7 +29,20 @@ CI runs it on every push.
 - `src/lib/stats.ts` — build-time npm downloads and GitHub stars. Any failure omits
   the figure; it never fails the build.
 - `src/islands/` — the two hydrated components (`Loop`, `NoteTabs`). Preact, not
-  React. Everything else is static HTML.
+  React. Everything else is static HTML plus small scripts in its component.
+- `src/lib/whirlpool.ts` — geometry of the hero. One dot per transcript, so its
+  groups must add up to `transcriptsSeen` (tested). `scripts/og.html` draws the
+  same picture for the share card with the counts typed in: change both together.
+- `src/lib/motion.ts` — runs every canvas: only on screen, only in a visible tab,
+  one still frame when motion is off.
+
+## Motion
+
+The base state of everything is the finished, readable page. `html.anim` is set
+before first paint only when scripts run and motion is allowed; it hides a `.seq`
+block until it scrolls into view and gets `.play`. So no-JS, reduced motion and the
+pause button in the nav (`data-motion="off"`) all show complete content. New
+animations must follow the same rule.
 - `src/content/docs/docs/` — the Starlight pages. `changelog.md` is **generated** by
   `scripts/sync-changelog.mjs` on every build; edit `../CHANGELOG.md` instead.
 - `src/pages/changelog.xml.ts` — the release RSS feed, parsed from the same file.
@@ -40,10 +53,11 @@ CI runs it on every push.
 npm run refresh
 ```
 
-Regenerates the hero graph and prints every value in `NUMBERS` next to what's
+Regenerates the vault graph and prints every value in `NUMBERS` next to what's
 committed, so a stale figure is visible instead of silent. It writes nothing to
 `consts.ts` — those values are claims on a public page and deserve a human
-deciding to change them. Cost figures come from `vir cost --since 180d` by hand.
+deciding to change them. Cost figures are per distill call on the Anthropic API,
+read from `~/.vir/cost.log`. When a number changes, grep the docs pages for the old one.
 
 Note it counts the CLI suite with whatever node is on PATH. The CLI targets node
 20 and the site needs 22+, and the suite reports different numbers on each — the
@@ -51,7 +65,7 @@ script warns when it ran on the wrong one.
 
 ## Regenerating artifacts
 
-**The hero graph** is laid out at build time and committed, because Vercel has no
+**The vault graph** is laid out at build time and committed, because Vercel has no
 vault:
 
 ```bash
@@ -59,7 +73,9 @@ node scripts/build-graph.mjs          # reads the vault from ~/.vir/config.json
 ```
 
 Topics matching `leak|bypass|attack|inject|exploit|vuln|self-grant|secur` are
-excluded from the public sample.
+excluded from the public sample. Only notes already published under `/vault` keep
+their title; every other node is an anonymous dot, because titles of client and
+product notes give things away.
 
 **The public vault** at `/vault` is generated from the real vault:
 
@@ -69,7 +85,9 @@ node scripts/build-vault.mjs      # project "vir" only; security topics excluded
 
 Output lands in `src/content/docs/vault/` and is committed — Vercel has no vault.
 Rerun it after a distill run that touched the vir project. Only `project: "vir"`
-notes are published; nothing from client or product work.
+notes are published; nothing from client or product work. **Read the diff before
+committing it**: the topic filter only catches security words, and not every note
+about vir is meant to be public.
 
 **The OG card** is `scripts/og.html`, screenshotted at 1200×630:
 

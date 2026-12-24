@@ -20,14 +20,16 @@ vir makes two model calls per session: a cheap classify (Haiku) and a distill (t
 
 ## Measured cost
 
-From the author's machine, six months, Anthropic API:
+One distill call on the Anthropic API, from the author's `cost.log` (June to September 2026):
 
-| | |
-| --- | --- |
-| Sessions distilled | 297 |
-| Total | $25.85 |
-| Median per session | $0.004 |
-| 90th percentile | $0.14 |
+| Model | Calls | Median | 90th percentile |
+| --- | --- | --- | --- |
+| Haiku 4.5 | 39 | $0.04 | $0.10 |
+| Sonnet 5 | 39 | $0.35 | $0.72 |
+
+The classify call before it adds about half a cent. Haiku 5.5, the default since 0.27, lists at a tenth of Haiku 4.5's price per token, so expect routine sessions to cost less than this. Another 396 sessions went through `claude-cli`, with no API bill.
+
+Earlier versions of this page gave a median of $0.004. That figure mixed in calls made through Kie at about 28% of list price.
 
 Long sessions with hundreds of tool calls are the tail. vir strips large tool outputs and oversized skill loads before distilling; on one 517-tool-call session that cut input from ~217k to ~95k tokens without losing signal.
 

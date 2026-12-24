@@ -36,6 +36,8 @@ Codex stores its own context as if you'd typed it: environment details, AGENTS.m
 
 **Projects** are named by the folder the session started in, exactly as for Claude Code, so a repo you use from both agents is one project. Worktrees under `<repo>/.claude/worktrees/` count as the repo. Desktop chats started outside a repo (`~/Documents/Codex/…`) are grouped as one `codex-scratch` project.
 
+**Compressed sessions are read too.** Codex compresses older rollouts to `.jsonl.zst`. That needs Node 22.15 or newer; on an older Node, vir says how many it couldn't read. The background job uses the Node it was installed with, so check that one as well.
+
 **Archived threads are not read.** vir reads `~/.codex/sessions/` only, and archiving a thread moves it to `~/.codex/archived_sessions/`. Codex doesn't prune its rollouts, so there's no deadline like Claude Code's 30 days.
 
 ## Distill on your ChatGPT plan: `codex-cli`
@@ -66,7 +68,7 @@ command = "vir"
 args = ["mcp"]
 ```
 
-Or run `codex mcp add vir -- vir mcp`. Restart Codex. It asks before each vir tool call; choose "Always allow" to stop the prompts. The tools are the same six as for Claude Code ([Retrieval and MCP](/docs/retrieval/#mcp-your-agent-asks-the-vault-itself)). Headless `codex exec` never approves tool calls, so the tools only work in interactive Codex.
+Or run `codex mcp add vir -- vir mcp`. Restart Codex. It asks before each vir tool call; choose "Always allow" to stop the prompts. The tools are the same seven as for Claude Code ([Retrieval and MCP](/docs/retrieval/#mcp-your-agent-asks-the-vault-itself)). Headless `codex exec` never approves tool calls, so the tools only work in interactive Codex.
 
 ## AGENTS.md
 

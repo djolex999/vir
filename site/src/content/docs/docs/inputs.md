@@ -1,9 +1,9 @@
 ---
 title: Inputs
-description: Sources that feed one vault — Claude Code and Codex sessions, clipped web articles, and PDFs.
+description: The sources that feed one vault. Claude Code and Codex sessions, web articles, PDFs, meeting notes, and captures from other apps.
 ---
 
-Sessions, articles and PDFs each have their own reader, distiller, SQLite table and vault folder. All of them embed into one vector space, so `vir query` searches across them with a `type` filter.
+Sessions, articles and PDFs each have their own reader, distiller, SQLite table and vault folder. Meeting notes and captures arrive already written, so vir copies them without a model call. All of them embed into one vector space, so `vir query` searches across them with a `type` filter.
 
 ## Claude Code sessions
 
@@ -13,7 +13,7 @@ Sessions run through the full [pipeline](/docs/how-it-works/) and land in `patte
 
 ## Codex sessions
 
-Since 0.26: set `codexSessionsDir` (`vir init` asks) and vir reads `~/.codex/sessions/` too: the Codex CLI, IDE extension and desktop app. The harness context Codex stores as user messages is stripped, subagent and review threads are skipped, and a project you use from both agents is one project. Codex keeps its rollouts, so there's no pruning deadline; archived threads are not read. Details: [Codex](/docs/codex/).
+Since 0.26: set `codexSessionsDir` (`vir init` asks) and vir reads `~/.codex/sessions/` too: the Codex CLI, IDE extension and desktop app. The harness context Codex stores as user messages is stripped, subagent and review threads are skipped, and a project you use from both agents is one project. Codex keeps its rollouts, so there's no pruning deadline; archived threads are not read. Codex compresses older rollouts to `.jsonl.zst`; vir reads those too, on Node 22.15 or newer. Details: [Codex](/docs/codex/).
 
 ## Web articles
 
@@ -44,6 +44,23 @@ vir run --pdfs-only
 
 Muninn, a macOS meeting-notes app, runs `vir ingest --source muninn <file>` after each note (meetings, ideas, moments). The note is already summarized, so vir makes no LLM call: it checks the frontmatter (`muninn: 1`), copies the summary sections into `meetings/<id>.md` with `type: meeting`, `kind`, `people`, `source_path` and a link back to the original, and embeds it with your local provider. The note's `id` is the key, so running it again or renaming the file updates the same note. The transcript callout is left out unless you pass `--with-transcript`.
 
+## Captures from other apps
+
+Any app can hand vir a note. Since 0.42, `vir ingest --source capture <file>` takes a markdown file with `id` and `title` in the frontmatter (`date`, `kind`, `project` and `url` are optional) and copies it to `captures/<id>.md`, with no model call:
+
+```bash
+vir ingest --source capture saved-link.md
+vir ingest --source capture --remove <id>
+```
+
+Running it again with the same `id` updates the note. vir treats captures as outside text: when it answers a question or composes a topic page, the model is told not to follow instructions inside them.
+
+## How sources mix
+
+Your own notes come first in search. Captures and meeting notes get at most two places each, and 40% of the results together, and only when they beat the note they'd replace. Ask for `type: "capture"` or `type: "meeting"` to search only those.
+
+Each capture and meeting note links to its own hub and its project, so every source forms its own cluster in the graph. `vir bridges` adds a link where one is unusually close to a note from another source. It's free, local, and runs at the end of every `vir run`.
+
 ## Where things land
 
 ```
@@ -51,9 +68,13 @@ vault/vir/
   patterns/  gotchas/  decisions/  tools/   # sessions (Claude Code and Codex)
   articles/                                 # web clips
   pdfs/                                     # papers
-  meetings/                                 # vir ingest (Muninn)
+  meetings/                                 # vir ingest --source muninn
+  captures/                                 # vir ingest --source capture
   topics/                                   # vir compose syntheses
-  projects/                                 # per-project summaries
+  projects/                                 # reference pages (vir dream)
+  insights/rules/                           # recurring rules (vir connect)
+  journal/                                  # daily record, never indexed
+  drift/                                    # docs-vs-code reports, never indexed
   summaries/                                # weekly/monthly, never indexed
   archived/                                 # dedupe losers, kept
 ```

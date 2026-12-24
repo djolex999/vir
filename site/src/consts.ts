@@ -14,45 +14,47 @@ export const INSTALL_CMD = `npm install -g ${NPM_PKG}`;
 
 // Every figure on the page. null = not yet measured; the block that needs it
 // is omitted and the build prints the key. See spec §11.
-// Measured 2026-09-28 on the author's machine. How each was derived:
-// Run `npm run refresh` to regenerate the graph and see which of these drifted.
-// Vault size and link count are NOT here: the hero reads them from graph.json,
-// so the sample and the totals cannot disagree.
-//   sessionsRescued  — sessions in ~/.vir/vir.db with a note written whose
-//                      transcript file no longer exists on disk
-//   transcriptsSeen  — rows in the sessions table
-//   transcriptsNoise — skip_reason in (workflow-transcript, agent-transcript, sidechain-transcript)
-//   transcriptsNotes — skipped=0 and note_paths != '[]'
-//   tests            — `npx vitest run src` at the repo root, 2026-09-28 (767 CLI; the eval
-//                      harness's and the site's tests are separate)
-//   cost*            — `vir cost --since 180d`
+// Measured 2026-12-24 on the author's machine. Run `npm run refresh` to
+// regenerate the graph and see which of these drifted. How each was derived:
+// Vault size and link count are NOT here: the graph section reads them from
+// graph.json, so the sample and the totals cannot disagree.
+//   transcriptsSeen    rows in the sessions table of ~/.vir/vir.db. The four
+//                      groups below add up to it (asserted in whirlpool.test.ts)
+//   transcriptsNoise   skip_reason in (workflow-, agent-, sidechain-transcript)
+//   transcriptsLeftOut skip_reason in (project-excluded, project-pending)
+//   transcriptsEmpty   everything else without a note: low signal, not kept, failed
+//   transcriptsNotes   skipped=0 and note_paths != '[]' (a note was written)
+//   notesLive          of those, not pruned, rejected or archived since
+//   notesOutlived      of notesLive, the transcript file is gone from disk.
+//                      (Until 0.28 the page counted pruned and rejected notes
+//                      here too, which is why the figure was higher.)
+//   tests              `npx vitest run src` at the repo root on Node 20
+//   cost*              one distill call on the Anthropic API, from cost.log
+//                      (provider anthropic, stage distill), split by model.
+//                      Kie calls are left out: they cost ~28% of list price.
+//   subscriptionSessions  distinct sessions distilled through claude-cli
 export const NUMBERS = {
-  sessionsRescued: 397,
-  transcriptsSeen: 2012,
-  transcriptsNoise: 1128,
-  transcriptsNotes: 460,
-  tests: 767 as number | null,
-  costWindow: "six months",
-  costSessions: 297,
-  costTotal: "$25.85" as string | null,
-  costMedian: "$0.004" as string | null,
-  costP90: "$0.14" as string | null,
-  measuredOn: "September 2026",
+  transcriptsSeen: 6765,
+  transcriptsNoise: 4880,
+  transcriptsLeftOut: 572,
+  transcriptsEmpty: 512,
+  transcriptsNotes: 801,
+  notesLive: 488,
+  notesOutlived: 151,
+  tests: 1637 as number | null,
+  costHaikuMedian: "$0.04" as string | null,
+  costHaikuP90: "$0.10" as string | null,
+  costSonnetMedian: "$0.35" as string | null,
+  costSonnetP90: "$0.72" as string | null,
+  subscriptionSessions: 396,
+  measuredOn: "December 2026",
 };
+
+export const fmt = (n: number): string => n.toLocaleString("en-US");
 
 export const MEASURE: string[] = Object.entries(NUMBERS)
   .filter(([, v]) => v === null)
   .map(([k]) => k);
-
-export const WORKS_WITH = [
-  "Claude Code",
-  "Codex",
-  "Obsidian",
-  "MCP",
-  "Dataview",
-  "Ollama",
-  "Web Clipper",
-] as const;
 
 export interface LoopNode {
   id: string;
@@ -64,37 +66,37 @@ export interface LoopNode {
 export const LOOP_NODES: LoopNode[] = [
   {
     id: "sessions",
-    label: "Claude Code sessions",
+    label: "Your sessions",
     blurb:
-      "Transcripts already on disk under ~/.claude/projects. Months of them, until Claude Code prunes them.",
+      "Claude Code and Codex already write a transcript of every session to your disk. Claude Code deletes its own after about 30 days.",
     command: null,
   },
   {
     id: "vir",
-    label: "vir",
+    label: "vir reads them",
     blurb:
-      "Filters out subagent runs, workflow phases, and headless agents, classifies what survives, and distills durable knowledge.",
+      "It skips subagents, workflow phases and headless runs, rates what each remaining session is worth, and writes up the ones that taught something.",
     command: "vir run",
   },
   {
     id: "vault",
     label: "Your notes",
     blurb:
-      "Typed markdown notes — patterns, gotchas, decisions, tools — with frontmatter and wikilinks. Plain files you own; in Obsidian they show up in the graph.",
+      "Patterns, gotchas, decisions and tools, as markdown files with links between them. Open them in Obsidian or any editor.",
     command: "vir query \"<question>\"",
   },
   {
     id: "claudemd",
     label: "CLAUDE.md",
     blurb:
-      "The best notes fed back into your project's CLAUDE.md, with a diff and your confirmation.",
+      "The best lessons go into your project's CLAUDE.md and AGENTS.md. You see the diff and say yes first.",
     command: "vir sync-claude",
   },
   {
     id: "better",
-    label: "Better sessions",
+    label: "The next session",
     blurb:
-      "The next session starts knowing what the last one learned. A daemon keeps the loop turning.",
+      "It starts knowing what the last one learned, and can search the rest of your notes while it works. A background job keeps the loop turning.",
     command: "vir schedule install",
   },
 ];

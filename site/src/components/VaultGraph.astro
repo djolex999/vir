@@ -1,0 +1,21 @@
+---
+import Section from "./Section.astro";
+import Graph from "./Graph.astro";
+import Lightbox from "./Lightbox.astro";
+import graph from "../data/graph.json";
+import { NUMBERS, fmt } from "../consts";
+const alt = "Obsidian’s graph view of the notes vir wrote, cross-linked";
+---
+<Section title="It links itself." wide>
+  <p class="lead" slot="lead">
+    {graph.nodes.length} of the {fmt(NUMBERS.notesLive)} notes in my folder, connected the way vir connected them. The named ones are
+    about vir itself and public: click one to read it. The rest are from my other projects, so they stay unnamed.
+  </p>
+  <Graph />
+  <button type="button" data-open-graph class="link graph-open">See it in Obsidian</button>
+  <Lightbox alt={alt} />
+</Section>
+
+<style>
+  .graph-open { margin-top: 1rem; min-height: 44px; cursor: pointer; }
+</style>

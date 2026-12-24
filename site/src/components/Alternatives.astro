@@ -1,45 +1,32 @@
 ---
-const cols = [
-  {
-    ok: false,
-    title: "Agent memory stores",
-    text: "Built for the agent, not for you — memory in a format you never open. And they only know what happens after you install them.",
-  },
-  {
-    ok: false,
-    title: "The transcripts themselves",
-    text: "Readable and yours — until Claude Code prunes them at ~30 days. And nobody greps 243 JSONL files.",
-  },
-  {
-    ok: true,
-    title: "vir",
-    text: "Reads what's already on disk, drops the noise, writes typed notes into a graph you already look at.",
-  },
+import Section from "./Section.astro";
+import { NUMBERS, fmt } from "../consts";
+const rows = [
+  { q: "Knows what happened before you installed it", store: "No", raw: "Yes", vir: "Yes" },
+  { q: "Still there after 30 days", store: "Yes", raw: "No", vir: "Yes" },
+  { q: "Something you can open and read", store: "Rarely", raw: `${fmt(NUMBERS.transcriptsSeen)} JSONL files`, vir: "Markdown" },
+  { q: "Leaves out subagent and workflow noise", store: "Varies", raw: "No", vir: "Yes" },
 ];
 ---
-<section class="bg-paper-2">
-  <div class="section container">
-    <p class="eyebrow reveal">Why not the alternatives</p>
-    <h2 class="reveal mt-3 font-display text-4xl leading-tight md:text-5xl">Two things that don't quite work, and one that does.</h2>
-
-    <div class="reveal mt-12">
-      <ul class="grid grid-cols-1 gap-px border border-rule bg-rule md:grid-cols-3">
-        {cols.map((c) => (
-          <li class="bg-paper-2 p-6 md:p-8">
-            <span class:list={["font-mono text-[1.4rem] leading-none", c.ok ? "text-accent-text" : "text-ink-muted"]} aria-hidden="true">{c.ok ? "✓" : "✕"}</span>
-            <span class="sr-only">{c.ok ? "Works:" : "Falls short:"}</span>
-            <h3 class:list={["mt-4 font-display text-[1.6rem] leading-tight", c.ok ? "text-ink" : "text-ink-muted"]}>{c.title}</h3>
-            <p class="mt-3 text-[0.95rem] text-ink-muted">{c.text}</p>
-          </li>
-        ))}
-      </ul>
-    </div>
-
-    <p class="prose reveal mt-10 border-t border-rule pt-6 text-[0.95rem] text-ink-muted">
-      The closest project to vir is <a href="https://basicmemory.com" class="text-ink underline underline-offset-4">Basic Memory</a> —
-      markdown, Obsidian, MCP, open source, and good. The difference is direction: Basic Memory has your agent
-      write notes going forward. vir reads the sessions you already ran. They are compatible; the vaults can sit
-      side by side.
-    </p>
+<Section title="Why not keep the transcripts, or use a memory store?">
+  <p class="lead" slot="lead">
+    The closest project to vir is <a class="link" href="https://basicmemory.com">Basic Memory</a>: markdown, Obsidian, MCP,
+    open source, and good. There your agent writes notes going forward. vir reads the sessions you already
+    ran. The two can sit side by side.
+  </p>
+  <div class="alt-scroll" tabindex="0" role="region" aria-label="Comparison table">
+    <table class="table alt seq">
+      <thead><tr><th scope="col"><span class="sr-only">Question</span></th><th scope="col">Agent memory stores</th><th scope="col">Raw transcripts</th><th scope="col" class="alt-vir">vir</th></tr></thead>
+      <tbody>
+        {rows.map((r, i) => (<tr class="step" style={`--i:${i}`}><th scope="row">{r.q}</th><td>{r.store}</td><td>{r.raw}</td><td class="alt-vir">{r.vir}</td></tr>))}
+      </tbody>
+    </table>
   </div>
-</section>
+</Section>
+
+<style>
+  .alt-scroll { overflow-x: auto; }
+  .alt { min-width: 34rem; }
+  .alt td { color: var(--muted); }
+  .alt .alt-vir { color: var(--accent-text); font-weight: 650; }
+</style>

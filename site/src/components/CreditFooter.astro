@@ -1,53 +1,45 @@
 ---
+import Section from "./Section.astro";
 import Logo from "./Logo.astro";
-import { GITHUB_URL, KARPATHY_GIST, KARPATHY_POST, NPM_URL, NUMBERS, PLUGIN_URL, VERSION } from "../consts";
-const status = [
-  `v${VERSION}`,
-  NUMBERS.tests !== null ? `${NUMBERS.tests} tests` : null,
-  "macOS · Linux",
-  "MIT",
-  "solo-built",
-].filter((s): s is string => s !== null);
+import LogoAnimated from "./LogoAnimated.astro";
+import { GITHUB_URL, KARPATHY_GIST, KARPATHY_POST, NPM_URL, NUMBERS, PLUGIN_URL, VERSION, fmt } from "../consts";
 ---
-<section class="border-t border-rule">
-  <div class="section container">
-    <p class="eyebrow reveal">The pattern</p>
-    <div class="prose reveal mt-5 text-ink-muted">
-      <p>
-        In April 2026, Andrej Karpathy described a pattern he calls the <span class="text-ink">LLM Wiki</span>: AI work that
-        feeds back into itself through a persistent, curated, structured artifact instead of resetting at the end of every
-        session. He published the idea as <a href={KARPATHY_GIST}>a gist</a> and <a href={KARPATHY_POST}>a post</a>.
-      </p>
-      <p class="mt-4">
-        Several implementations of this pattern exist. vir is the retroactive one, built from your own sessions, and Obsidian-native when you want it.
-      </p>
-    </div>
-
-    <!--
-      Testimonial slot. Ship only real, attributed quotes. Do not curate weak ones.
-      <blockquote class="reveal mt-14 max-w-[62ch] border-l-2 border-accent pl-5">
-        <p class="font-display text-[1.5rem] leading-snug">“…”</p>
-        <footer class="mt-3 font-mono text-[0.8rem] text-ink-muted">— Name, project</footer>
-      </blockquote>
-    -->
-
-    <ul class="reveal mt-16 flex flex-wrap divide-x divide-rule font-mono text-[0.72rem] uppercase tracking-[0.08em] text-ink-muted" aria-label="Project status">
-      {status.map((s) => <li class="px-3 first:pl-0">{s}</li>)}
-    </ul>
+<Section title="Vir means whirlpool.">
+  <LogoAnimated size={148} slot="lead" />
+  <div class="name">
+    <p>
+      It’s Serbian (вир) for the place where a river pulls everything in and concentrates it. Sessions flow
+      in, vir pulls out what matters and leaves it somewhere permanent.
+    </p>
+    <p class="lead">
+      The idea behind it is the LLM Wiki, which Andrej Karpathy described in April 2026 in <a class="link" href={KARPATHY_GIST}>a gist</a> and <a class="link" href={KARPATHY_POST}>a post</a>: AI work that feeds back into itself through a lasting,
+      curated artifact instead of starting over every session. Several projects build on it. vir is the one that
+      starts from sessions you’ve already had.
+    </p>
+    <!-- Testimonial slot. Ship only real, attributed quotes. Do not curate weak ones. -->
   </div>
-</section>
+</Section>
 
-<footer class="border-t border-rule">
-  <div class="container flex flex-wrap items-center justify-between gap-4 py-8 font-mono text-[0.78rem] text-ink-muted">
-    <a href="#top" class="flex items-center gap-2 text-ink"><Logo size={22} /><span class="font-display text-xl leading-none">vir</span></a>
-    <ul class="flex flex-wrap gap-x-5 gap-y-2">
-      <li><a class="hover:text-ink" href="/docs/">Docs</a></li>
-      <li><a class="hover:text-ink" href={GITHUB_URL}>GitHub</a></li>
-      <li><a class="hover:text-ink" href={NPM_URL}>npm</a></li>
-      <li><a class="hover:text-ink" href="/changelog.xml">RSS</a></li>
-      <li><a class="hover:text-ink" href={PLUGIN_URL}>Obsidian plugin</a></li>
-      <li><a class="hover:text-ink" href={`${GITHUB_URL}/blob/main/LICENSE`}>MIT license</a></li>
-      <li>GrowthQ Lab DOO</li>
-    </ul>
-  </div>
+<footer class="wrap foot">
+  <a href="#top" class="group foot-brand"><Logo size={24} /><span>vir {VERSION}</span></a>
+  <ul>
+    <li><a href="/docs/">Docs</a></li>
+    <li><a href={GITHUB_URL}>GitHub</a></li>
+    <li><a href={NPM_URL}>npm</a></li>
+    <li><a href={PLUGIN_URL}>Obsidian plugin</a></li>
+    <li><a href="/changelog.xml">RSS</a></li>
+    <li><a href={`${GITHUB_URL}/blob/main/LICENSE`}>MIT license</a></li>
+  </ul>
+  <p>Built by GrowthQ Lab DOO{NUMBERS.tests !== null && `, with ${fmt(NUMBERS.tests)} tests`}.</p>
 </footer>
+
+<style>
+  .name { display: grid; gap: 1.25rem; max-width: 60ch; }
+  .name p:first-child { font-size: clamp(1.25rem, 1.05rem + 0.9vw, 1.7rem); line-height: 1.4; letter-spacing: -0.015em; }
+  .foot { margin-top: 7rem; padding-block: 1.5rem 3rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 2rem; font-size: 0.95rem; color: var(--muted); }
+  .foot-brand { display: flex; align-items: center; gap: 0.5rem; font-weight: 650; color: var(--ink); }
+  .foot ul { display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
+  .foot ul a { display: block; padding-block: 0.6rem; }
+  .foot a:hover { color: var(--ink); }
+  .foot p { margin-left: auto; }
+</style>

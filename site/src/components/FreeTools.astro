@@ -1,0 +1,29 @@
+---
+import Section from "./Section.astro";
+const tools = [
+  { cmd: "vir journal", text: "A daily record of what got done, what’s open and what carried over. Each finished line points to a commit or a completed task." },
+  { cmd: "vir drift", text: "Finds where a repo’s CLAUDE.md and README no longer match the code: missing paths, renamed files, dead scripts, unknown flags." },
+  { cmd: "vir ui", text: "Opens a local page with a map of what vir is connected to, what’s broken and the command that fixes it." },
+  { cmd: "vir lint --links", text: "Finds links to notes that were renamed or removed. Add --fix and it repairs them." },
+  { cmd: "vir bridges", text: "Links a capture or meeting note to your own notes when they’re unusually close." },
+  { cmd: "vir projects", text: "Shows every project with sessions waiting, so you choose what gets read before it’s deleted." },
+];
+---
+<Section title="What it does without a model.">
+  <p class="lead" slot="lead">
+    These read files on your disk and nothing else. They cost nothing, and the same input gives the same result.
+  </p>
+  <dl class="free seq">
+    {tools.map((t, i) => (<div class="step" style={`--i:${i}`}><dt><code>{t.cmd}</code></dt><dd>{t.text}</dd></div>))}
+  </dl>
+  <p class="free-all"><a class="link" href="/docs/commands/">See every command and what it costs</a></p>
+</Section>
+
+<style>
+  .free > div { display: grid; gap: 0.25rem 1.5rem; padding: 1rem 0; border-bottom: 1px solid var(--rule); }
+  .free > div:first-child { padding-top: 0; }
+  @media (min-width: 640px) { .free > div { grid-template-columns: 11rem minmax(0, 1fr); } }
+  dt code { font-family: var(--font-mono); font-size: 0.95rem; font-weight: 600; font-variant-ligatures: none; }
+  dd { color: var(--muted); }
+  .free-all { margin-top: 1.25rem; }
+</style>

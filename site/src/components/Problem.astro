@@ -1,17 +1,113 @@
 ---
+import Section from "./Section.astro";
+import { NUMBERS } from "../consts";
 ---
-<section class="section container">
-  <p class="eyebrow reveal">The problem</p>
-  <div class="prose reveal mt-5 text-[1.2rem] leading-[1.7] md:text-[1.35rem]">
-    <p>
-      Three weeks ago you and Claude spent two hours working out why the Kie.ai endpoint
-      returns 200 with the error in the body. Today it happens again, on a different
-      project. Neither of you remembers. The session that solved it was pruned eleven days
-      ago, and the fix exists nowhere — not in the code, not in a commit message, not in
-      CLAUDE.md.
+<Section title="Thirty days, then it’s deleted.">
+  <Fragment slot="lead">
+    <p class="lead">
+      Three weeks ago you and Claude spent two hours finding out why an endpoint returns 200 with the
+      error in the body. Today it happens again on another project. The session that solved it is about
+      to be deleted, and the fix isn’t in the code, a commit message or CLAUDE.md.
     </p>
-  </div>
-  <p class="reveal mt-10 max-w-[62ch] border-l-2 border-accent pl-5 text-ink-muted">
-    vir is not a memory layer your agent writes to. It reads what already happened.
-  </p>
-</section>
+  </Fragment>
+
+  <figure class="win">
+    <div class="win-stage">
+      <canvas data-window role="img" aria-label="Sessions move from today toward the 30-day mark and disappear there. The ones vir turned into notes drop to a lower line and stay past it."></canvas>
+      <span class="win-row win-row-1">Transcripts</span>
+      <span class="win-row win-row-2">Your notes</span>
+      <span class="win-day">30 days</span>
+      <span class="win-today">Today</span>
+    </div>
+    <figcaption>
+      <strong>{NUMBERS.notesOutlived} notes</strong> in my folder come from sessions Claude Code has already
+      deleted. Nothing else is left of them. vir isn’t a memory your agent has to remember to
+      write to: it reads what already happened.
+    </figcaption>
+  </figure>
+</Section>
+
+<style>
+  .win-stage { position: relative; }
+  .win-stage canvas { display: block; width: 100%; height: 17rem; }
+  .win-stage span { position: absolute; font-size: 0.88rem; color: var(--muted); line-height: 1; background: var(--paper); }
+  .win-row { left: 0; padding-right: 0.5rem; }
+  .win-row-1 { top: 0; }
+  .win-row-2 { top: 10.3rem; }
+  .win-day { left: 33.3%; top: 0; translate: -50% 0; padding-inline: 0.5rem; color: var(--ink) !important; font-weight: 600; }
+  .win-today { right: 0; top: 0; padding-left: 0.5rem; }
+  .win figcaption { margin-top: 1.25rem; max-width: 60ch; color: var(--muted); }
+  .win strong { color: var(--ink); }
+</style>
+
+<script>
+  import { runCanvas } from "../lib/motion";
+  import { rng } from "../lib/whirlpool";
+
+  const canvas = document.querySelector<HTMLCanvasElement>("[data-window]");
+  if (canvas) {
+    const DAYS = 45;
+    const PER_DAY = 1.5;
+    const seeds = Array.from({ length: 512 }, (_, i) => {
+      const r = rng(i + 1);
+      return { height: 0.35 + r() * 0.65, note: r() < 0.36, drop: 0.6 + r() * 1.6, tone: Math.floor(r() * 4) + 1, lift: r() };
+    });
+    const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+
+    runCanvas(canvas, ({ ctx, w, h, t, color }) => {
+      const day = (t === Infinity ? 0 : t * 0.9) + 400;
+      const xOf = (age: number) => w * (1 - age / DAYS);
+      const top = h * 0.16;
+      const lane = h * 0.36;
+      const shelf = h * 0.84;
+
+      ctx.strokeStyle = color("--muted");
+      ctx.setLineDash([4, 5]);
+      ctx.beginPath();
+      ctx.moveTo(xOf(30), h * 0.08);
+      ctx.lineTo(xOf(30), h);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const bar = Math.min(6, (w / DAYS / PER_DAY) * 0.62);
+      const newest = Math.floor(day * PER_DAY);
+      let prev: { x: number; y: number } | null = null;
+      for (let i = newest; i > newest - DAYS * PER_DAY - 2; i -= 1) {
+        const s = seeds[i % seeds.length];
+        if (!s) continue;
+        const age = day - i / PER_DAY;
+        const x = xOf(age);
+        // The transcript: whole until day 28, gone by day 31.
+        const gone = ease((age - 28) / 3);
+        if (gone < 1) {
+          const height = lane * s.height * (1 - gone);
+          ctx.globalAlpha = (1 - gone) * ease(age / 0.6);
+          ctx.fillStyle = s.note ? color("--dot-empty") : color("--dot-noise");
+          ctx.beginPath();
+          ctx.roundRect(x - bar / 2, top + (lane - height) + gone * 22, bar, height, bar / 2);
+          ctx.fill();
+        }
+        if (!s.note) continue;
+        // The note: leaves the transcript once vir has read it, then stays.
+        const fall = ease((age - s.drop) / 1.8);
+        if (fall <= 0) continue;
+        const rest = shelf - s.lift * h * 0.12;
+        const y = top + lane + (rest - top - lane) * fall;
+        if (prev && fall === 1) {
+          ctx.globalAlpha = 0.45;
+          ctx.strokeStyle = color("--note-4");
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(prev.x, prev.y);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = color(`--note-${s.tone}`);
+        ctx.beginPath();
+        ctx.arc(x, y, Math.min(5, bar * 1.2), 0, 6.283);
+        ctx.fill();
+        if (fall === 1) prev = { x, y };
+      }
+    });
+  }
+</script>
