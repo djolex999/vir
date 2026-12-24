@@ -1,6 +1,6 @@
 ---
 title: Obsidian plugin
-description: vir-obsidian brings the vault into Obsidian's sidebar — recent notes, related notes for what you're editing, and a daemon health dot.
+description: vir-obsidian brings the vault into Obsidian's sidebar — search, related notes for the one you have open, review, and a daemon health dot.
 ---
 
 [vir-obsidian](https://github.com/djolex999/vir-obsidian) is a separate, open-source plugin. The CLI works without it; the plugin makes the vault feel native.
@@ -8,10 +8,10 @@ description: vir-obsidian brings the vault into Obsidian's sidebar — recent no
 ## What it does
 
 - **Status bar** — a health dot for the daemon: healthy, stale, down, or CLI not found. Click it to open settings.
-- **Recent tab** — every vir-distilled note in the vault, newest first, color-coded by category: patterns, gotchas, decisions, tools, articles, PDFs, topic pages.
-- **Related tab** — runs `vir query` against the note you're editing and surfaces what's relevant, so the right note finds you while you're writing.
-- **Search** — a command palette entry for `vir query` with results as clickable notes.
-- Low-confidence notes render dimmer.
+- **Search tab** — opens on your newest vir notes. Type to filter titles instantly, or press Enter to have `vir query` search inside the notes. Filter by type and project. The *Search vault* command opens the same search in a dialog.
+- **Related tab** — runs `vir query` against the note you have open and lists what's relevant, captures and meeting notes included.
+- **Review tab** — the notes `vir audit` flagged, with Approve and Reject.
+- Low-confidence notes are dimmed, not hidden.
 
 ## Install
 
