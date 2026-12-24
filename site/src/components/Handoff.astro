@@ -1,0 +1,108 @@
+---
+// The hero of /teams: approve a made-up lesson and see where it goes. The first
+// state is in the HTML; the buttons only appear once the script can answer them.
+---
+<div class="hand" data-hand data-state="start" role="group" aria-label="Example: approve a lesson and see where it goes">
+  <div class="stage">
+    <span class="dot"></span>
+    <p class="who">Ana’s agent learned something</p>
+    <div class="draft">
+      <p class="lesson">Run the migration before deploying the API. The new code reads a column that isn’t there yet.</p>
+      <p class="src">From Ana’s session: “column plan_id does not exist”, fixed by running the migration first.</p>
+      <p class="chk"><span aria-hidden="true">✓</span> Matches the session</p>
+      <div class="act" data-actions hidden>
+        <div class="when" data-when="start">
+          <button type="button" class="btn approve" data-go="yes">Approve for the team</button>
+          <button type="button" class="btn btn-quiet" data-go="no">Keep it private</button>
+        </div>
+        <div class="when" data-when="yes"><p>You approved this.</p><button type="button" class="link again" data-go="start">Start over</button></div>
+        <div class="when" data-when="no"><p>This stays on Ana’s machine.</p><button type="button" class="link again" data-go="start">Start over</button></div>
+      </div>
+    </div>
+  </div>
+  <div class="stage stage-repo">
+    <span class="dot"></span>
+    <p class="who">Your team’s private repo</p>
+    <div class="out">
+      <p class="when wait" data-when="start">Nothing shared yet.</p>
+      <p class="when" data-when="yes">1 lesson, added by Ana, approved by you.</p>
+      <p class="when wait" data-when="no">Nothing shared.</p>
+    </div>
+  </div>
+  <div class="stage stage-mate">
+    <span class="dot"></span>
+    <p class="who">Marko’s agent, next week</p>
+    <div class="out">
+      <p class="when wait" data-when="start">Doesn’t know about it.</p>
+      <p class="when" data-when="yes">“Ana’s lesson says the migration has to run first. I’ll run it before I deploy.”</p>
+      <p class="when wait" data-when="no">Finds out the hard way.</p>
+    </div>
+  </div>
+  <p class="sr-only" aria-live="polite" data-live></p>
+</div>
+
+<style>
+  .hand { min-width: 0; }
+  .stage { position: relative; padding-left: 2.25rem; }
+  .stage + .stage { padding-top: 1.75rem; }
+  /* the line: grey underneath, colour drawn over it on approval */
+  .stage::before, .stage::after { content: ""; position: absolute; left: 5px; top: 0; bottom: 0; width: 2px; background: var(--rule); }
+  .stage::after { background: var(--note-4); transform: scaleY(0); transform-origin: top; }
+  .stage:first-child::before, .stage:first-child::after { top: 0.7rem; }
+  .stage-mate::before, .stage-mate::after { bottom: auto; height: 2.45rem; }
+  .dot { position: absolute; z-index: 1; left: 0; top: 0.45rem; width: 12px; height: 12px; border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 2px var(--dot-empty); }
+  .stage + .stage .dot { top: 2.2rem; }
+  .stage:first-child .dot { background: var(--note-1); box-shadow: none; }
+
+  .who { font-weight: 650; }
+  .wait { color: var(--muted); }
+  .out { min-height: 3.4rem; }
+  .draft { margin-top: 0.75rem; padding: 1.25rem; border: 1px solid var(--rule); border-radius: 12px; background: var(--card); }
+  .lesson { font-size: 1.2rem; line-height: 1.4; letter-spacing: -0.012em; font-weight: 600; }
+  .src { margin-top: 0.9rem; padding-left: 0.9rem; border-left: 3px solid var(--rule); color: var(--muted); font-size: 0.95rem; }
+  .chk { margin-top: 0.9rem; font-size: 0.95rem; font-weight: 600; color: var(--ok); }
+  .act { margin-top: 1.1rem; }
+  .act .when { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; min-height: 44px; }
+  .act p { font-size: 0.95rem; color: var(--muted); }
+  .approve { background: var(--ink); color: var(--paper); }
+  .approve:hover { filter: none; opacity: 0.86; }
+  .btn { cursor: pointer; }
+  .again { min-height: 44px; font-size: 0.95rem; cursor: pointer; }
+  @media (max-width: 639px) { .act .btn { flex: 1 1 100%; justify-content: center; } }
+
+  .hand[data-state="start"] .when:not([data-when="start"]),
+  .hand[data-state="yes"] .when:not([data-when="yes"]),
+  .hand[data-state="no"] .when:not([data-when="no"]) { display: none; }
+
+  /* approval travels down the line, one stop at a time */
+  .hand[data-state="yes"] .stage::after { transform: none; transition: transform 420ms cubic-bezier(0.4, 0, 0.2, 1); }
+  .hand[data-state="yes"] .stage-repo::after { transition-delay: 380ms; }
+  .hand[data-state="yes"] .stage-mate::after { transition-delay: 760ms; }
+  .hand[data-state="yes"] .stage + .stage .dot { background: var(--note-4); box-shadow: none; animation: land 240ms 560ms backwards; }
+  .hand[data-state="yes"] .stage-mate .dot { animation-delay: 1100ms; }
+  .hand[data-state="yes"] .out { animation: show 300ms 560ms backwards; }
+  .hand[data-state="yes"] .stage-mate .out { animation-delay: 1100ms; }
+  @keyframes land { from { background: var(--paper); box-shadow: inset 0 0 0 2px var(--dot-empty); } }
+  @keyframes show { from { opacity: 0; } }
+</style>
+
+<script>
+  const SAY: Record<string, string> = {
+    start: "",
+    yes: "Approved. The lesson is in the team repo, and Marko’s agent uses it before deploying.",
+    no: "Kept private. The lesson stays on Ana’s machine.",
+  };
+  const hand = document.querySelector<HTMLElement>("[data-hand]");
+  const live = hand?.querySelector("[data-live]");
+  if (hand && live) {
+    hand.querySelector("[data-actions]")?.removeAttribute("hidden");
+    hand.addEventListener("click", (e) => {
+      const next = (e.target as Element).closest<HTMLElement>("[data-go]")?.dataset.go;
+      if (next === undefined) return;
+      hand.dataset.state = next;
+      live.textContent = SAY[next] ?? "";
+      // The button just pressed is now hidden, so hand focus to its replacement.
+      hand.querySelector<HTMLElement>(`[data-when="${next}"] [data-go]`)?.focus({ preventScroll: true });
+    });
+  }
+</script>

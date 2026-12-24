@@ -1,0 +1,154 @@
+---
+import Base from "../layouts/Base.astro";
+import Nav from "../components/Nav.astro";
+import Section from "../components/Section.astro";
+import Handoff from "../components/Handoff.astro";
+import Footer from "../components/Footer.astro";
+import { TEAMS } from "../consts";
+
+const subject = encodeURIComponent("vir for teams");
+const body = encodeURIComponent("Team size:\r\nAgents you use:\r\nThe last thing an agent had to relearn:\r\n");
+const mailto = `mailto:${TEAMS.email}?subject=${subject}&body=${body}`;
+
+const access = [
+  { what: "Session text", provider: "Yes, filtered", mates: "Only the quote, when approving", me: "No" },
+  { what: "Draft lessons", provider: "Yes, it writes them", mates: "Only the approver", me: "No" },
+  { what: "Approved lessons", provider: "Yes, when agents use them", mates: "Yes", me: "No" },
+];
+---
+
+<Base
+  title="vir for teams: pass lessons between your team's coding agents"
+  description="A planned way to share what one developer's Claude Code or Codex sessions taught, once someone approves it. Looking for three pilot teams."
+  app={false}
+>
+  <Nav />
+  <main id="main">
+    <section id="top" class="wrap hero">
+      <div class="hero-text">
+        <h1>Your team’s agents keep relearning the same lessons.</h1>
+        <p class="hero-sub">
+          One developer’s agent spends an hour finding out why a deploy breaks. Next week, a teammate’s agent
+          starts from zero. vir for teams would pass the lesson on, once someone approves it.
+        </p>
+        <a class="btn" href="#ask">Ask for a pilot place</a>
+        <p class="fact">
+          This doesn’t exist yet. I’m looking for {TEAMS.pilotPlaces} teams to build it with, at ${TEAMS.pricePerPerson} per
+          person per month.
+        </p>
+      </div>
+      <Handoff />
+    </section>
+
+    <Section title="Nothing is shared until someone says yes.">
+      <p slot="lead" class="lead">
+        AI-written notes can be wrong. When I had a model check {TEAMS.notesChecked} of mine against their sessions,
+        it found {TEAMS.notesContradicted} with at least one claim the session contradicted.
+      </p>
+      <ol class="rows">
+        <li><h3>Each developer runs vir on their own machine</h3><p>It reads their Claude Code and Codex sessions and drafts short lessons.</p></li>
+        <li><h3>Someone approves each lesson</h3><p>They see the lesson next to the part of the session it came from.</p></li>
+        <li><h3>Approved lessons go into a git repo you own</h3><p>Each one shows who added it and which session it came from. Everyone’s agents read from there.</p></li>
+      </ol>
+    </Section>
+
+    <Section title="Who sees what.">
+      <p slot="lead" class="lead">
+        Session text can include code. vir removes common kinds of secrets first, but no filter catches every
+        one, so you can exclude any project.
+      </p>
+      <table class="table access">
+        <thead><tr><th scope="col">What</th><th scope="col">Your AI provider</th><th scope="col">Your teammates</th><th scope="col">Me</th></tr></thead>
+        <tbody>
+          {access.map((r) => (
+            <tr>
+              <th scope="row">{r.what}</th>
+              <td data-label="Your AI provider">{r.provider}</td>
+              <td data-label="Your teammates">{r.mates}</td>
+              <td data-label="Me">{r.me}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Section>
+
+    <Section id="price" title={`$${TEAMS.pricePerPerson} per person per month.`}>
+      <p slot="lead" class="lead">For teams of three or more. vir for one person stays free and open source.</p>
+      <p class="cost">
+        <output data-total for="team-size">${TEAMS.defaultPeople * TEAMS.pricePerPerson}</output> a month for <span data-people>{TEAMS.defaultPeople}</span> people
+      </p>
+      <div class="size">
+        <label for="team-size">Team size</label>
+        <input id="team-size" type="range" min={TEAMS.minPeople} max={TEAMS.maxPeople} value={TEAMS.defaultPeople} data-price={TEAMS.pricePerPerson} autocomplete="off" />
+      </div>
+      <ul class="terms">
+        <li>Pilot teams get setup and support from me directly.</li>
+        <li>Cancel any month.</li>
+        <li>If it doesn’t help, you get your first month back.</li>
+        <li>You pay nothing until there’s something to use.</li>
+      </ul>
+    </Section>
+
+    <Section title="Before you write.">
+      <dl class="rows">
+        <div><dt>Which agents work?</dt><dd>Claude Code and Codex. Cursor is planned.</dd></div>
+        <div><dt>Which systems?</dt><dd>macOS. Linux works but is still experimental. Windows isn’t supported yet.</dd></div>
+        <div><dt>When could we start?</dt><dd>I’ll build it only if enough teams want it, and I’ll tell you either way by {TEAMS.answerBy}.</dd></div>
+      </dl>
+    </Section>
+
+    <Section id="ask" title="Tell me what your agents keep relearning.">
+      <div class="ask">
+        <p class="lead">
+          Send your team size, the agents you use, and the last thing one of them had to learn twice. I read
+          every message myself.
+        </p>
+        <a class="btn" href={mailto}>Email me for a pilot place</a>
+        <p class="fact">Button not opening your mail? Write to <a class="link" href={`mailto:${TEAMS.email}`}>{TEAMS.email}</a>.</p>
+      </div>
+    </Section>
+  </main>
+  <Footer />
+</Base>
+
+<style>
+  .hero { display: grid; gap: 3rem; padding-top: 2.5rem; }
+  .hero-text { display: flex; flex-direction: column; align-items: flex-start; gap: 1.5rem; min-width: 0; }
+  .hero-sub { font-size: 1.15rem; line-height: 1.55; color: var(--muted); max-width: 46ch; }
+  .fact { font-size: 0.95rem; color: var(--muted); max-width: 48ch; }
+  @media (min-width: 1024px) { .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4rem; padding-top: 4.5rem; } }
+
+  .rows > * { padding-block: 1.3rem; border-bottom: 1px solid var(--rule); }
+  .rows > :first-child { padding-top: 0; }
+  .rows > :last-child { padding-bottom: 0; border-bottom: 0; }
+  .rows :is(p, dd) { margin-top: 0.3rem; max-width: 62ch; color: var(--muted); }
+  .rows dt { font-weight: 650; }
+
+  .access td { color: var(--muted); }
+  @media (max-width: 639px) {
+    .access thead { position: absolute; clip-path: inset(50%); }
+    .access tbody tr { display: block; padding-block: 1rem; border-bottom: 1px solid var(--rule); }
+    .access tbody tr:last-child { border-bottom: 0; }
+    .access tbody :is(th, td) { display: block; padding: 0.1rem 0; border: 0; }
+    .access td { color: var(--ink); }
+    .access td::before { content: attr(data-label) ": "; color: var(--muted); }
+  }
+
+  .cost { font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2.1rem); line-height: 1.25; letter-spacing: -0.025em; font-weight: 650; }
+  .cost output { color: var(--accent-text); font-variant-numeric: tabular-nums; }
+  .size { margin-top: 1.75rem; max-width: 32rem; }
+  .size label { font-weight: 600; }
+  .size input { display: block; width: 100%; height: 44px; accent-color: var(--button); cursor: pointer; }
+  .terms { display: grid; gap: 0.5rem; margin-top: 1.25rem; color: var(--muted); }
+  .ask { display: grid; gap: 1.25rem; justify-items: start; }
+</style>
+
+<script>
+  const size = document.querySelector<HTMLInputElement>("#team-size");
+  const total = document.querySelector("[data-total]");
+  const people = document.querySelector("[data-people]");
+  size?.addEventListener("input", () => {
+    if (total) total.textContent = `$${size.valueAsNumber * Number(size.dataset.price)}`;
+    if (people) people.textContent = size.value;
+  });
+</script>
