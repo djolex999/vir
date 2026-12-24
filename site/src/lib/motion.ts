@@ -53,8 +53,9 @@ export function runCanvas(
       raf = requestAnimationFrame(tick);
       return;
     }
-    // A tab that slept for a minute must not jump a minute ahead.
-    t += Math.min(0.05, last === 0 ? 0 : (now - last) / 1000);
+    // Real time, so a slow device drops frames instead of playing in slow motion.
+    // Capped at a second: a machine that slept must not jump a minute ahead.
+    t += Math.min(1, last === 0 ? 0 : (now - last) / 1000);
     last = now;
     paint(t);
     raf = requestAnimationFrame(tick);
