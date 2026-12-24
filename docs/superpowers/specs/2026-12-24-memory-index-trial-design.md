@@ -1,6 +1,6 @@
 # Memory index trial design
 
-Status: **approved 2026-12-24**, with `pripremi.rs` joining once Step 0 is live there. Nothing is built. Plan: `docs/superpowers/plans/2026-12-24-memory-index-trial.md`. Code checked at `e7fd7ea` (v0.45.1), data on 2026-12-24.
+Status: **approved 2026-12-24**, with `pripremi.rs` joining once Step 0 is live there. **Running since 2026-12-24** in `growthq_us` (46 lessons) and `muninn` (20) after the owner trimmed the lists; the numbers below are from before that. Plan: `docs/superpowers/plans/2026-12-24-memory-index-trial.md`. Code checked at `e7fd7ea` (v0.45.1), data on 2026-12-24.
 
 **The ask:** put vir's lessons in Claude Code's own memory index for three projects, and find out whether agents use them.
 
