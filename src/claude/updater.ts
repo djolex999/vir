@@ -298,7 +298,7 @@ function selectTopEntries(
 // The distiller's lesson when the note has one; notes from before it (or whose
 // lesson call failed) fall back to reading one out of the body. The stored text
 // is model-written, so it gets the same one-line sanitizing and clip.
-function lessonOf(r: DistilledRow): string {
+export function lessonOf(r: DistilledRow): string {
   const stored = r.lesson === null ? "" : ruleText(r.lesson);
   return stored.length > 0 ? clip(stored) : extractLesson(r.content, r.topic);
 }
