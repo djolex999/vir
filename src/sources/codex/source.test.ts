@@ -103,3 +103,13 @@ describe("Codex source: temp folders", () => {
     expect(cx?.projectName(rollout("u.jsonl", { cwd: "/tmp/demo" }))).toBe("demo");
   });
 });
+
+describe("Codex source: .worktrees folders", () => {
+  it("groups the ones beside repos and maps the ones inside a repo to it", () => {
+    const tree: Record<string, string[]> = { "/": ["code"], "/code": ["app"] };
+    const folders = { readDir: (p: string) => tree[p] ?? [], isRepo: (p: string) => p === "/code/app" };
+    const src = createCodexSource(root, { home: "/h", folders });
+    expect(src.projectName(rollout("w1.jsonl", { cwd: "/code/.worktrees/task" }))).toBe("worktree-folders");
+    expect(src.projectName(rollout("w2.jsonl", { cwd: "/code/app/.worktrees/feature" }))).toBe("app");
+  });
+});

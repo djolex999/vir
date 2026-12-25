@@ -3,10 +3,10 @@ import { parseSession } from "../pipeline/parser.js";
 import {
   classifyTranscript,
   decodeProjectName,
+  folderProjectName,
   projectDirOf,
   readTranscriptHead,
   sniffAgentEntrypoint,
-  tempAwareName,
   type DecodeDeps,
 } from "../pipeline/projects.js";
 import { scanSessions } from "../pipeline/scanner.js";
@@ -40,7 +40,7 @@ export function createClaudeCodeSource(
       const dir = projectDirOf(path, root);
       let name = byDir.get(dir);
       if (name === undefined) {
-        name = tempAwareName(decodeProjectName(dir, root, deps), dir, projects);
+        name = folderProjectName(decodeProjectName(dir, root, deps), dir, projects, deps);
         byDir.set(dir, name);
       }
       return name;

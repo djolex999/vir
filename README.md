@@ -770,7 +770,7 @@ Located at `~/.vir/config.json`.
 | `distillPdfs`       | `true`                      | Turn PDF distilling off without unsetting `pdfsDir`        |
 | `workflowTranscripts` | `exclude`                 | Workflow/sidechain transcripts: `exclude` \| `include`     |
 | `agentTranscripts`  | `exclude`                   | Headless SDK agent transcripts: `exclude` \| `include`     |
-| `projects`          | (unset)                     | Per-project `include`/`exclude` map; absent = undecided. Temp and scratch folders share one project, `temp-folders`, excluded unless you include it |
+| `projects`          | (unset)                     | Per-project `include`/`exclude` map; absent = undecided. Temp and scratch folders share one project, `temp-folders`, and `.worktrees/` folders outside a repo share `worktree-folders`; both are excluded unless you include them |
 | `filterToolCalls`   | `moderate`                  | Tool-output filtering: `aggressive` \| `moderate` \| `off` |
 | `retrievalDiversity`| `0`                         | MMR diversity (0..1); 0 = pure relevance                   |
 | `logQueries`        | `true`                      | Log retrievals to `~/.vir/queries.jsonl`; `false` = off    |

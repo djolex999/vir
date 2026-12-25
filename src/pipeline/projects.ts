@@ -1,14 +1,19 @@
-import { closeSync, openSync, readSync, readdirSync } from "node:fs";
+import { closeSync, existsSync, openSync, readSync, readdirSync } from "node:fs";
 import { basename, dirname, join, relative, sep } from "node:path";
 import { computeCost, type PricingOverrides } from "../cost/pricing.js";
 import { isSubscriptionProvider } from "./subscription.js";
 import type { Config } from "../config.js";
 
 // Dependency-injection seam for tests: list the sub-DIRECTORIES of a path,
-// [] on any error. The default reads the real filesystem.
+// [] on any error; tell whether a directory is a git checkout. The defaults
+// read the real filesystem.
 export interface DecodeDeps {
   readDir: (path: string) => string[];
+  isRepo: (path: string) => boolean;
 }
+
+// `.git` is a file in linked worktrees and submodules, so any kind counts.
+const defaultIsRepo = (path: string): boolean => existsSync(join(path, ".git"));
 
 function defaultReadDir(path: string): string[] {
   try {
@@ -32,7 +37,7 @@ export function encodeSegment(name: string): string {
 // path with its leading dash stripped). Dashes are ambiguous — they encode
 // both path separators and literal dashes/dots/spaces — so try candidates
 // longest-encoding-first and backtrack: only a FULL resolution counts.
-// Returns the on-disk basename of the resolved leaf, or null.
+// Returns the on-disk path of the resolved leaf, or null.
 function resolveEncoded(
   cur: string,
   remaining: string,
@@ -47,7 +52,7 @@ function resolveEncoded(
     )
     .sort((a, b) => b.enc.length - a.enc.length);
   for (const { name, enc } of candidates) {
-    if (enc === remaining) return name;
+    if (enc === remaining) return join(cur, name);
     const leaf = resolveEncoded(
       join(cur, name),
       remaining.slice(enc.length + 1),
@@ -83,10 +88,10 @@ export function decodeProjectName(
   const wt = name.indexOf(WORKTREE_MARKER);
   if (wt > 0) {
     const parent = resolveEncoded("/", name.slice(1, wt), readDir);
-    if (parent !== null) return parent;
+    if (parent !== null) return basename(parent);
   }
   const leaf = resolveEncoded("/", name.slice(1), readDir);
-  return leaf ?? name;
+  return leaf === null ? name : basename(leaf);
 }
 
 // Test runs, scripts and folder-less desktop chats start sessions in throwaway
@@ -103,18 +108,51 @@ export function isTempFolder(encodedCwd: string): boolean {
   return TEMP_FOLDER.test(encodedCwd);
 }
 
+// Agents that delegate work make one `.worktrees/<task>` folder per task. When
+// `.worktrees` sits beside the repos, nothing in the path says which repo the
+// task was for, so those share this project instead of adding one each.
+export const WORKTREE_PROJECT = "worktree-folders";
+
+// "/.worktrees/" under the dash encoding. Never matches WORKTREE_MARKER.
+const PLAIN_WORKTREE_MARKER = "--worktrees-";
+
 type Decisions = Record<string, "include" | "exclude">;
 
-// A temp folder the user already decided on by name keeps that name, and with
-// it the decision.
-export function tempAwareName(name: string, encodedCwd: string, decisions: Decisions): string {
-  return isTempFolder(encodedCwd) && decisions[name] === undefined ? TEMP_PROJECT : name;
+// The project of a `<parent>/.worktrees/<task>` session: the parent's when the
+// parent is a repo, else the shared one. Null = not such a folder, or the
+// parent is gone and there is nothing to go by. Only the prefix is resolved,
+// so it also works once the task's folder is deleted.
+function worktreeFolderProject(encodedCwd: string, deps?: Partial<DecodeDeps>): string | null {
+  const at = encodedCwd.indexOf(PLAIN_WORKTREE_MARKER);
+  if (at <= 0 || encodedCwd.includes(WORKTREE_MARKER)) return null;
+  const parent = resolveEncoded("/", encodedCwd.slice(1, at), deps?.readDir ?? defaultReadDir);
+  if (parent === null) return null;
+  return (deps?.isRepo ?? defaultIsRepo)(parent) ? basename(parent) : WORKTREE_PROJECT;
 }
 
-// The saved decision, or the built-in one: temp-folders is excluded until the
-// user includes it. Undefined = undecided.
+// The project a folder counts towards. A folder the user already decided on by
+// name keeps that name, and with it the decision. The exception: an excluded
+// task folder joins the shared project while that is excluded too, so the old
+// one-off entries leave the list.
+export function folderProjectName(
+  name: string,
+  encodedCwd: string,
+  decisions: Decisions,
+  deps?: Partial<DecodeDeps>,
+): string {
+  const own = decisions[name];
+  if (isTempFolder(encodedCwd)) return own === undefined ? TEMP_PROJECT : name;
+  const project = worktreeFolderProject(encodedCwd, deps);
+  if (project === null) return name;
+  const redundant =
+    project === WORKTREE_PROJECT && own === "exclude" && projectDecision(project, decisions) === "exclude";
+  return own === undefined || redundant ? project : name;
+}
+
+// The saved decision, or the built-in one: the shared folder projects are
+// excluded until the user includes them. Undefined = undecided.
 export function projectDecision(name: string, decisions: Decisions): "include" | "exclude" | undefined {
-  return decisions[name] ?? (name === TEMP_PROJECT ? "exclude" : undefined);
+  return decisions[name] ?? (name === TEMP_PROJECT || name === WORKTREE_PROJECT ? "exclude" : undefined);
 }
 
 // A transcript's category from its on-disk layout. Real shapes:
