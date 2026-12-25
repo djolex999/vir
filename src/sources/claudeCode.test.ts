@@ -117,4 +117,19 @@ describe("claude source: .worktrees folders", () => {
     const projects = { "worktree-folders": "include", "live-task": "exclude" } as const;
     expect(name("-code--worktrees-live-task", projects)).toBe("live-task");
   });
+
+  // Once a folder is deleted its name can't be read back from disk, only
+  // matched against the saved ones.
+  it("an excluded task stays excluded after its folder is deleted", () => {
+    expect(name("-code-app--worktrees-old-task", { app: "include", "old.task": "exclude" })).toBe("old.task");
+    const shared = { "worktree-folders": "include", "old-task": "exclude" } as const;
+    expect(name("-code--worktrees-old-task", shared)).toBe("old-task");
+    expect(name("-code--worktrees--worktrees-old-task", shared)).toBe("old-task");
+  });
+
+  it("a deleted folder that may be an excluded one goes back to undecided, not to the repo", () => {
+    const dir = "-code-app--worktrees-fix-secret"; // fix/secret or fix-secret
+    expect(name(dir, { app: "include", secret: "exclude" })).toBe(dir);
+    expect(name("-code-app--worktrees-feature-a", { app: "include", a: "exclude" })).toBe("app"); // on disk: no doubt
+  });
 });

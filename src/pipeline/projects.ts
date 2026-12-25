@@ -130,6 +130,18 @@ function worktreeFolderProject(encodedCwd: string, deps?: Partial<DecodeDeps>): 
   return (deps?.isRepo ?? defaultIsRepo)(parent) ? basename(parent) : WORKTREE_PROJECT;
 }
 
+// A deleted task folder can't be decoded back to the name its exclusion was
+// saved under, so match the saved names against the encoded path instead.
+// Returns the excluded name, or "unsure" when the path only ends in one:
+// "fix-secret" is either that folder or `fix/secret`.
+function excludedTask(encodedCwd: string, decisions: Decisions): { name: string } | "unsure" | null {
+  const task = encodedCwd.slice(encodedCwd.lastIndexOf(PLAIN_WORKTREE_MARKER) + PLAIN_WORKTREE_MARKER.length);
+  const excluded = Object.keys(decisions).filter((k) => decisions[k] === "exclude");
+  const exact = excluded.find((k) => encodeSegment(k) === task);
+  if (exact !== undefined) return { name: exact };
+  return excluded.some((k) => task.endsWith(`-${encodeSegment(k)}`)) ? "unsure" : null;
+}
+
 // The project a folder counts towards. A folder the user already decided on by
 // name keeps that name, and with it the decision. The exception: an excluded
 // task folder joins the shared project while that is excluded too, so the old
@@ -140,13 +152,18 @@ export function folderProjectName(
   decisions: Decisions,
   deps?: Partial<DecodeDeps>,
 ): string {
-  const own = decisions[name];
-  if (isTempFolder(encodedCwd)) return own === undefined ? TEMP_PROJECT : name;
+  if (isTempFolder(encodedCwd)) return decisions[name] === undefined ? TEMP_PROJECT : name;
   const project = worktreeFolderProject(encodedCwd, deps);
   if (project === null) return name;
-  const redundant =
-    project === WORKTREE_PROJECT && own === "exclude" && projectDecision(project, decisions) === "exclude";
-  return own === undefined || redundant ? project : name;
+  const own = decisions[name];
+  if (own === "include") return name;
+  // Nothing under an excluded shared project is read, so no need to look closer.
+  if (project === WORKTREE_PROJECT && projectDecision(project, decisions) === "exclude") return project;
+  if (own === "exclude") return name;
+  const deleted = name === encodedCwd;
+  const task = deleted ? excludedTask(encodedCwd, decisions) : null;
+  if (task === "unsure") return name; // undecided, so visible and not read
+  return task?.name ?? project;
 }
 
 // The saved decision, or the built-in one: the shared folder projects are
