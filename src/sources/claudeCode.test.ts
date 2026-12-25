@@ -71,6 +71,15 @@ describe("claude source: temp folders", () => {
     expect(createClaudeCodeSource(root, { readDir }, { demo: "include" }).projectName(temp(root))).toBe("demo");
     expect(createClaudeCodeSource(root, { readDir }, { demo: "exclude" }).projectName(temp(root))).toBe("demo");
   });
+
+  it("including temp-folders never pulls in a deleted folder that may be an excluded one", () => {
+    const name = (dir: string, projects: Record<string, "include" | "exclude">): string =>
+      createClaudeCodeSource(root, { readDir }, projects).projectName(join(root, dir, "s.jsonl"));
+    const gone = "-private-tmp-old-secret";
+    expect(name(gone, { "temp-folders": "include", secret: "exclude" })).toBe(gone);
+    expect(name(gone, { "temp-folders": "include" })).toBe("temp-folders");
+    expect(name(gone, { secret: "exclude" })).toBe("temp-folders"); // excluded either way
+  });
 });
 
 describe("claude source: .worktrees folders", () => {
