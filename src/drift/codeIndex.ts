@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { lstatSync, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 
 // What the code actually has, read once per repo: the file list, every
@@ -13,7 +13,7 @@ const CODE_EXT = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|json|py|go|rs|rb|sh|ya?ml|tom
 const MAX_CODE_FILE_BYTES = 1_000_000;
 const MAX_CODE_FILES = 8000;
 
-function git(root: string, args: string[]): string | null {
+export function git(root: string, args: string[]): string | null {
   try {
     return execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 });
   } catch {
@@ -50,7 +50,8 @@ function walk(root: string, dir: string, acc: string[]): void {
     } catch {
       continue;
     }
-    if (st.isDirectory()) walk(root, full, acc);
+    // A linked folder can lead back to its parent, or out of the project.
+    if (st.isDirectory() && !lstatSync(full).isSymbolicLink()) walk(root, full, acc);
     else if (st.isFile()) acc.push(relative(root, full));
   }
 }

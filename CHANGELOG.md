@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **`vir report` shows what keeps going wrong in a project.** It reads the project's Claude Code sessions on your computer and writes one local page: errors that came back in 3 or more sessions, how much loads at the start of every session, and instructions that no longer match the code. No AI, no setup and nothing sent anywhere, so it works on a computer where vir was never set up.
+  - The page and a JSON file with the same numbers go to `~/.vir/reports/<project>-<id>/`.
+  - Details such as names, values, paths and keys are replaced with "…". Common problems are still named, like `command not found: pdftoppm`. Read it before you share it.
+  - Claude Code only for now.
+- **`vir drift` finishes in folders without git that link back to themselves.** It used to follow the link forever.
+
 ## 0.46.0 — 2026-12-25
 
 **`vir projects` shows your projects, not every delegated task.**

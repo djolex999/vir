@@ -81,7 +81,7 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const pad = (n: number): string => String(n).padStart(2, "0");
 
 // Local time. Dates, not "3 h ago": the page may stay open for days.
-function day(iso: string | null, none = "none yet"): string {
+export function day(iso: string | null, none = "none yet"): string {
   if (iso === null) return none;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "unknown";
@@ -95,20 +95,20 @@ function when(iso: string | null, none?: string): string {
 }
 
 // Escaped text, with vir's own `command` spans as code.
-const prose = (s: string): string =>
+export const prose = (s: string): string =>
   e(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/(\w)&apos;(\w)/g, "$1’$2");
-const plural = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? "" : "s"}`;
+export const plural = (n: number, noun: string): string => `${n} ${noun}${n === 1 ? "" : "s"}`;
 
 const num = (n: number): string => (n === 0 ? '<span class="muted">0</span>' : String(n));
 
 const state = (s: ConnectionState): string =>
   `<span class="state ${s}"><span aria-hidden="true">${STATES[s].mark}</span> ${STATES[s].word}</span>`;
 
-interface Column {
+export interface Column {
   label: string;
   number?: boolean;
 }
-function table(caption: string, cols: Column[], rows: string[][]): string {
+export function table(caption: string, cols: Column[], rows: string[][]): string {
   const cls = (i: number): string => (cols[i]?.number ? ' class="n"' : "");
   const head = cols.map((c, i) => `<th scope="col"${cls(i)}>${c.label}</th>`).join("");
   const body = rows
@@ -200,7 +200,7 @@ ${table("All connections", [{ label: "Connection" }, { label: "State" }, { label
 }
 
 // ── projects and recent activity ─────────────────────────────────────────────
-const section = (title: string, note: string, body: string): string =>
+export const section = (title: string, note: string, body: string): string =>
   `<section class="split"><div><h2>${title}</h2>${note === "" ? "" : `<p class="muted small">${note}</p>`}</div><div class="body">\n${body}\n</div></section>`;
 
 function projectsSection(projects: DashboardData["projects"]): string {
@@ -319,7 +319,7 @@ function headline(d: DashboardData): { title: string; lead: string } {
 
 const LIGHT = "--paper:#faf9f7;--soft:#f2f0ec;--card:#fff;--ink:#141317;--muted:#5c5a63;--rule:#e3e0da;--accent:#6252e0;--ok:#17694a;--bad:#a3202f;--on-bad:#fff";
 const DARK = "--paper:#0f0f14;--soft:#1b1b23;--card:#16161d;--ink:#e8e8f0;--muted:#a3a1b0;--rule:#2c2c37;--accent:#a79dff;--ok:#6fdcb0;--bad:#ff9aa5;--on-bad:#0f0f14";
-const CSS = `
+export const CSS = `
 :root{color-scheme:light dark;${LIGHT}}
 @media (prefers-color-scheme: dark){:root{${DARK}}}
 *{box-sizing:border-box}

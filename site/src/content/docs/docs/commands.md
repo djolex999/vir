@@ -80,6 +80,7 @@ description: Every vir subcommand with what it costs.
 | `vir sync-claude [project]` | free | Diff, confirm, write between VIR markers in CLAUDE.md and existing AGENTS.md; accepted rules get their own y/n each. `--dry-run`, `--force`, `--global`, `--no-agents`, `--agents-only`. `--backfill-lessons` (cheap, asks first; `--yes`) writes a lesson for older gotchas first |
 | `vir schedule install` / `uninstall` | free | Daemon. `--run-now` |
 | `vir status` | free | Knowledge base breakdown + daemon state |
+| `vir report [path]` | free | Write a local page of what keeps going wrong in a project: errors seen in 3 or more Claude Code sessions, how much loads at the start of each one, and instructions that no longer match the code. Needs no setup or API key. `--no-open` |
 | `vir ui` | free | Open a local page: what vir is connected to, projects waiting for a decision, recent activity. `--no-open` |
 | `vir doctor` | cheap | 13–22 install and config checks. `--json` |
 | `vir notifications` | free | Allow vir's macOS notifications and send a test |
