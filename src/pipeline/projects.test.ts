@@ -6,6 +6,7 @@ import {
   isTempFolder,
   projectDecision,
   TEMP_PROJECT,
+  WORKTREE_PROJECT,
   decodeProjectName,
   estimateSessionCost,
   groupByProject,
@@ -490,14 +491,16 @@ describe("isTempFolder: encoded cwd under a temp or scratch location", () => {
   ])("%s is a real project", (dir) => expect(isTempFolder(dir)).toBe(false));
 });
 
-describe("temp-folders is excluded until the user says otherwise", () => {
-  it("defaults to exclude, and only for that name", () => {
+describe("shared folder projects are excluded until the user says otherwise", () => {
+  it("defaults to exclude, and only for those names", () => {
     expect(projectDecision(TEMP_PROJECT, {})).toBe("exclude");
+    expect(projectDecision(WORKTREE_PROJECT, {})).toBe("exclude");
     expect(projectDecision("brand-new", {})).toBeUndefined();
     expect(decideProject(TEMP_PROJECT, {})).toBe("exclude");
   });
 
   it("an explicit include wins", () => {
     expect(decideProject(TEMP_PROJECT, { [TEMP_PROJECT]: "include" })).toBe("include");
+    expect(decideProject(WORKTREE_PROJECT, { [WORKTREE_PROJECT]: "include" })).toBe("include");
   });
 });

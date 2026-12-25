@@ -27,7 +27,8 @@ export function buildProjectChoices(
   // Default is over-capture: everything not explicitly excluded starts
   // CHECKED. Claude Code transcripts prune at ~30 days, so an accidental enter that
   // includes too much costs cents; one that excludes too much loses the
-  // sessions forever. Only temp-folders, excluded by default, starts unticked.
+  // sessions forever. Only the shared folder projects (temp-folders,
+  // worktree-folders), excluded by default, start unticked.
   return projects.map((p) => ({
     name: `${p.name.padEnd(nameWidth)}  ${String(p.sessionCount).padStart(3)} session${p.sessionCount === 1 ? " " : "s"}  ~${ui.formatUsd(p.estCost)}`,
     value: p.name,

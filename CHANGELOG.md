@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Delegated tasks no longer fill `vir projects`.** Tools that hand work to another agent often make one `.worktrees/<task>` folder per task, and each one used to be its own project.
+  - When `.worktrees/` sits outside any repo, its folders share one project, `worktree-folders`, excluded by default. `vir projects include worktree-folders` tracks them after all. A folder you included by name stays included.
+  - When it sits inside a repo, its sessions now count towards that repo's project, like Claude Code's own worktrees, and follow that project's decision.
+
 ## 0.45.2 — 2026-12-24
 
 **An up-to-date README on npm, with new pictures.** The CLI works exactly as in 0.45.1.

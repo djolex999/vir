@@ -1,7 +1,7 @@
 import { closeSync, openSync, readSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, relative, sep } from "node:path";
-import { encodeSegment, tempAwareName } from "../../pipeline/projects.js";
+import { encodeSegment, folderProjectName, type DecodeDeps } from "../../pipeline/projects.js";
 import { scanSessions } from "../../pipeline/scanner.js";
 import { readZstHead, transcriptFile, ZST } from "../../pipeline/transcriptFile.js";
 import type { SessionSource } from "../types.js";
@@ -85,7 +85,7 @@ function codexProjectName(cwd: string, home: string): string {
 
 export function createCodexSource(
   root: string,
-  deps: { home?: string; projects?: Record<string, "include" | "exclude"> } = {},
+  deps: { home?: string; projects?: Record<string, "include" | "exclude">; folders?: Partial<DecodeDeps> } = {},
 ): SessionSource {
   const home = deps.home ?? homedir();
   const metaByPath = new Map<string, CodexMeta | null>();
@@ -120,7 +120,7 @@ export function createCodexSource(
       const m = meta(path);
       return m === null
         ? basename(dirname(path))
-        : tempAwareName(codexProjectName(m.cwd, home), encodeSegment(m.cwd), deps.projects ?? {});
+        : folderProjectName(codexProjectName(m.cwd, home), encodeSegment(m.cwd), deps.projects ?? {}, deps.folders);
     },
     parse: (path, hash, slug) => parseCodexSession(path, hash, slug),
   };

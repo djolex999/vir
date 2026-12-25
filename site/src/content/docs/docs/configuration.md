@@ -25,7 +25,7 @@ description: Every key in ~/.vir/config.json.
 | `filterToolCalls` | `moderate` | Tool-output trimming before distill: `aggressive` \| `moderate` \| `off` |
 | `workflowTranscripts` | `exclude` | Workflow and sidechain transcripts: `exclude` \| `include` |
 | `agentTranscripts` | `exclude` | Headless SDK agent transcripts: `exclude` \| `include` |
-| `projects` | — | `{ "<name>": "include" \| "exclude" }`. Absent = undecided, a visible state. Temp and scratch folders share one project, `temp-folders`, excluded unless you include it |
+| `projects` | — | `{ "<name>": "include" \| "exclude" }`. Absent = undecided, a visible state. Temp and scratch folders share one project, `temp-folders`, and `.worktrees/` folders outside a repo share `worktree-folders`; both are excluded unless you include them |
 | `articlesDir` | — | Folder of clipped articles. Unset = off |
 | `distillArticles` | `true` | Gate for the article phase when `articlesDir` is set |
 | `pdfsDir` | — | Folder of PDFs. Unset = off (recommended; see Inputs) |
