@@ -58,7 +58,7 @@ Codex sessions, comparing two reports, a date filter, fixes on the page, worktre
 - **A copied session counts once.** Lines are matched by their `uuid`, oldest file first.
 - **`vir drift` no longer follows linked folders** in a project without git, where a link to a parent never ended.
 
-Result on 2026-12-26: 10 rows for growthq_us, the top 10 of 12 for pripremi.rs, 3 for muninn, each in under 5 seconds. Read one by one, all 23 are real failures or blocks.
+Result on 2026-12-25: 10 rows for growthq_us, the top 10 of 11 for pripremi.rs, 3 for muninn, each in under 5 seconds. Read one by one, all 23 are real failures or blocks.
 
 ## Accepted trade-offs
 
