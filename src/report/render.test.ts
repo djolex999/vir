@@ -17,12 +17,10 @@ const data = (recurring: RecurringError[] = [], over: Partial<ReportData> = {}):
   version: "0.46.0",
   project: "my-app",
   id: "my-app-0a1b2c3d",
-  branch: "main",
   behind: 0,
   scan: { sessions: 12, toolCalls: 3400, errors: 80, from: "2026-11-20T10:00:00.000Z", to: "2026-12-24T10:00:00.000Z", recurring, recurringTotal: recurring.length },
   instructions: [],
   outdated: [],
-  lessons: [],
   ...over,
 });
 const h1 = (html: string): string | undefined => /<h1>(.*?)<\/h1>/.exec(html)?.[1];
@@ -49,7 +47,7 @@ describe("renderReport", () => {
   });
 
   it("warns when the checkout is behind the main branch", () => {
-    expect(renderReport(data([], { behind: 633, branch: "old" }))).toContain("Branch old is 633 commits behind");
+    expect(renderReport(data([], { behind: 633 }))).toContain("633 commits behind");
     expect(renderReport(data([], { behind: null }))).not.toContain("This checkout is old");
     expect(renderReport(data())).not.toContain("This checkout is old");
   });
@@ -69,7 +67,6 @@ describe("renderReport", () => {
         project: bad,
         instructions: [{ label: bad, bytes: 1, tokens: 1 }],
         outdated: [{ doc: bad, line: 1, text: bad, detail: bad, now: bad }],
-        lessons: [{ rule: bad, sessions: 3 }],
       }),
     );
     expect(html).not.toContain("<img");
@@ -77,10 +74,9 @@ describe("renderReport", () => {
     expect(html).toContain("default-src 'none'; style-src 'unsafe-inline'");
   });
 
-  it("adds up what loads at the start, and leaves lessons out when there are none", () => {
+  it("adds up what loads at the start", () => {
     const html = renderReport(data([], { instructions: [{ label: "CLAUDE.md", bytes: 95_334, tokens: 23_800 }, { label: "MEMORY.md", bytes: 400, tokens: 100 }] }));
     expect(html).toContain("About 23,900 tokens");
     expect(html).toContain("93 KB");
-    expect(html).not.toContain("Lessons learned");
   });
 });

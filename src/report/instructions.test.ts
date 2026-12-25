@@ -69,7 +69,7 @@ describe("measureInstructions", () => {
   it("counts a parent folder's CLAUDE.md and the user's own rules", () => {
     put(join(dir, "CLAUDE.md"), "parent");
     put(join(home, ".claude", "rules", "me.md"), "me");
-    expect(labels()).toEqual([join(dir, "CLAUDE.md"), "~/.claude/rules/me.md"]);
+    expect(labels()).toEqual(["CLAUDE.md in a parent folder", "a personal rule file"]);
   });
 
   it("counts AGENTS.md only when there is no CLAUDE.md", () => {
@@ -89,6 +89,13 @@ describe("measureInstructions", () => {
       ["CLAUDE.local.md", 4],
       ["CLAUDE.md", 3],
     ]);
+  });
+
+  it("doesn't name files outside the project", () => {
+    put(join(root, "CLAUDE.md"), "@~/.claude/clients/clientB.md @../clientC/notes.md");
+    put(join(home, ".claude", "clients", "clientB.md"), "b");
+    put(join(dir, "clientC", "notes.md"), "c");
+    expect(labels()).toEqual(["CLAUDE.md", "a file outside the project", "a file outside the project"]);
   });
 
   it("caps MEMORY.md at what loads: 200 lines or 25 KB", () => {

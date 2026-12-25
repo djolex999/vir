@@ -38,6 +38,8 @@
 - `interface ErrorScan { sessions: number; toolCalls: number; errors: number; from: string | null; to: string | null; recurring: RecurringError[] }`
 - `scanErrors(root: string, projectsDir: string): Promise<ErrorScan>`
 
+> Tasks 1 and 3 changed after review: see "Changed while building" in the spec.
+
 - [x] Tests for `errorLine`: skips `Exit code 1` and picks `ls: x: No such file or directory`; takes the last line of a Python traceback; returns null for plain output such as `# HANDOFF.md`; returns null for a refused call.
 - [x] Tests for `scanErrors` on temp transcripts: 3 sessions recur and 2 don't; paths and numbers group together; approval stops form one group; a repeated `tool_use_id` counts once; a neighbour folder, a sidechain line and an SDK run don't count; a broken line is skipped; a key in an error is redacted.
 - [x] Implement, streaming each file line by line. Run `npx vitest run src/report/errors.test.ts`. Expected: pass.

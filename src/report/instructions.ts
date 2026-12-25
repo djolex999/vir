@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { encodeSegment } from "../pipeline/projects.js";
 import { parseFrontmatter } from "../cli/review.js";
 
@@ -59,6 +59,7 @@ function imports(text: string): string[] {
 // `checkout` is the folder the user is in. In a worktree, files git ignores
 // exist only in `main`, so those are read from there.
 export function measureInstructions(checkout: string, home: string, main = checkout): InstructionFile[] {
+  const dirs = parents(checkout);
   const seen = new Set<string>();
   const out: InstructionFile[] = [];
   const label = (path: string): string => {
@@ -66,8 +67,11 @@ export function measureInstructions(checkout: string, home: string, main = check
       const inRoot = relative(root, path);
       if (!inRoot.startsWith("..") && !isAbsolute(inRoot)) return inRoot;
     }
-    const inHome = relative(home, path);
-    return inHome.startsWith("..") || isAbsolute(inHome) ? path : `~/${inHome}`;
+    // Outside the project only what it is: the name can be another client's.
+    if (path === join(home, ".claude", "CLAUDE.md")) return "~/.claude/CLAUDE.md";
+    if (path.startsWith(join(home, ".claude", "rules"))) return "a personal rule file";
+    const name = basename(path);
+    return dirs.includes(dirname(path)) && /^(CLAUDE(\.local)?|AGENTS)\.md$/.test(name) ? `${name} in a parent folder` : "a file outside the project";
   };
   const push = (name: string, text: string): void => {
     out.push({ label: name, bytes: Buffer.byteLength(text), tokens: Math.round(text.length / 4) });
@@ -87,7 +91,6 @@ export function measureInstructions(checkout: string, home: string, main = check
 
   add(join(home, ".claude", "CLAUDE.md"));
   const own = (f: string): string => (existsSync(join(checkout, f)) ? join(checkout, f) : join(main, f));
-  const dirs = parents(checkout);
   for (const f of ["CLAUDE.md", join(".claude", "CLAUDE.md"), "CLAUDE.local.md"]) {
     add(own(f));
     // A worktree under the main checkout has it as a parent folder too.

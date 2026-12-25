@@ -4,8 +4,8 @@ import { MAX_SHOWN, MIN_SESSIONS } from "./errors.js";
 import type { ReportData } from "./gather.js";
 
 // One static page, same rules as `vir ui`: no JavaScript, no network, and every
-// value from a transcript or the repo goes through e(), as text only. Secrets
-// are already gone: gather.ts redacts, so the JSON gets the same text.
+// value from a transcript or the repo goes through e(), as text only. Private
+// details are already gone: gather.ts returns only safe text, so the JSON has none either.
 
 const EXTRA_CSS = `
 .said{font:.92em/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:400;user-select:text}
@@ -36,7 +36,7 @@ function errorsSection(d: ReportData): string {
   return section(
     "Errors that keep coming back",
     note,
-    table("Recurring errors", [{ label: "What the agent saw" }, { label: "Sessions", number: true }, { label: "Times", number: true }, { label: "Last seen", number: true }], rows),
+    table("Recurring errors", [{ label: "What went wrong" }, { label: "Sessions", number: true }, { label: "Times", number: true }, { label: "Last seen", number: true }], rows),
   );
 }
 
@@ -64,15 +64,9 @@ function outdatedSection(d: ReportData): string {
   return section(title, note, table("Outdated instructions", [{ label: "It says" }, { label: "Where" }, { label: "What vir found" }], rows));
 }
 
-function lessonsSection(d: ReportData): string {
-  if (d.lessons.length === 0) return "";
-  const rows = d.lessons.map((l) => [`<span class="plain">${e(l.rule)}</span>`, String(l.sessions)]);
-  return section("Lessons learned more than once", "", table("Accepted rules", [{ label: "Lesson" }, { label: "Sessions", number: true }], rows));
-}
-
 function staleNote(d: ReportData): string {
   if (d.behind === null || d.behind === 0) return "";
-  return `<p><strong class="late">This checkout is old.</strong> Branch ${e(d.branch ?? "unknown")} is ${plural(d.behind, "commit")} behind the main branch, so the two sections below may not match what the team uses now. Update it and run <code>vir report</code> again.</p>\n`;
+  return `<p><strong class="late">This checkout is old.</strong> It is ${plural(d.behind, "commit")} behind the main branch, so the two sections below may not match what the team uses now. Update it and run <code>vir report</code> again.</p>\n`;
 }
 
 export function renderReport(d: ReportData): string {
@@ -98,8 +92,7 @@ export function renderReport(d: ReportData): string {
 ${errorsSection(d)}
 ${staleNote(d)}${instructionsSection(d)}
 ${outdatedSection(d)}
-${lessonsSection(d)}
-<footer class="muted small"><p>Made on this computer without any AI, and sent nowhere. Known kinds of keys and passwords are removed, but some can be missed, so read this page before you share it.</p></footer>
+<footer class="muted small"><p>Made on this computer without any AI, and sent nowhere. Details such as names, values and paths are replaced with “…”, but read this page before you share it.</p></footer>
 </main>
 </body>
 </html>

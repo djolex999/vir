@@ -101,9 +101,9 @@ describe("scanErrors", () => {
   });
 
   it("groups the same error across worktrees, numbers and ids", async () => {
-    session([`ls: ${root}/dist/a.js: No such file or directory (try 1, 0a1b2c3d4e)`]);
-    session([`ls: ${root}/.claude/worktrees/fix-x/dist/a.js: No such file or directory (try 22, 9f8e7d6c5b)`], { cwd: join(root, ".claude", "worktrees", "fix-x") });
-    session([`ls: dist/a.js: No such file or directory (try 3, ffffffffff)`]);
+    session([`Error: could not read ${root}/dist/a.js (try 1, 0a1b2c3d4e)`]);
+    session([`Error: could not read ${root}/.claude/worktrees/fix-x/dist/a.js (try 22, 9f8e7d6c5b)`], { cwd: join(root, ".claude", "worktrees", "fix-x") });
+    session([`Error: could not read dist/a.js (try 3, ffffffffff)`]);
     expect((await scanErrors(root, projects)).recurring).toMatchObject([{ sessions: 3 }]);
   });
 
@@ -142,7 +142,7 @@ describe("scanErrors", () => {
     times(3, "Auto merge is not allowed for this repository", { tool: "mcp__ccd_pr__set_auto_merge" });
     const r = await scanErrors(root, projects);
     expect(r.errors).toBe(9);
-    expect(r.recurring).toMatchObject([{ tool: "mcp__ccd_pr__set_auto_merge" }]);
+    expect(r.recurring).toMatchObject([{ tool: "Claude app, pull requests" }]);
   });
 
   it("counts a call once when a resumed session copied it", async () => {
@@ -164,11 +164,17 @@ describe("scanErrors", () => {
     expect((await scanErrors(root, projects)).recurring).toMatchObject([{ sessions: 3 }]);
   });
 
-  it("redacts a key before it can be shown", async () => {
-    times(3, "Error: invalid key sk-ant-api03-abcdefghijklmnopqrstuvwxyz123456");
-    const [e] = (await scanErrors(root, projects)).recurring;
-    expect(e?.example).toContain("[REDACTED_ANTHROPIC_KEY]");
-    expect(JSON.stringify(e)).not.toContain("abcdefghijkl");
+  it("keeps details and tool names out of everything it returns", async () => {
+    times(3, "Error: customer Ana Petrovic was not found in clientB", { tool: "mcp__clientB-crm__lookup" });
+    const r = await scanErrors(root, projects);
+    expect(r.recurring).toMatchObject([{ tool: "a connected tool", sessions: 3 }]);
+    expect(JSON.stringify(r)).not.toMatch(/ana|petrovic|clientB/i);
+  });
+
+  it("leaves out a separate project kept inside this one", async () => {
+    mkdirSync(join(root, "vendor", "clientB", ".git"), { recursive: true });
+    times(3, "jq: command not found", { cwd: join(root, "vendor", "clientB") });
+    expect(await scanErrors(root, projects)).toMatchObject({ sessions: 0, recurring: [] });
   });
 
   it("shows ten at most, most sessions first", async () => {
@@ -177,12 +183,7 @@ describe("scanErrors", () => {
     const { recurring: r, recurringTotal } = await scanErrors(root, projects);
     expect(recurringTotal).toBe(12);
     expect(r).toHaveLength(10);
-    expect(r[0]).toMatchObject({ sessions: 4, example: "lltool: command not found" });
-  });
-
-  it("cuts a long message between words", async () => {
-    times(3, `Error: ${"word ".repeat(100)}`);
-    expect((await scanErrors(root, projects)).recurring[0]?.example).toMatch(/word…$/);
+    expect(r[0]).toMatchObject({ sessions: 4, example: "command not found: lltool" });
   });
 
   it("stays fast on a very long line", async () => {

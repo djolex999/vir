@@ -15,16 +15,15 @@ Measured on the owner's machine: `vir connect` had found one recurring rule acro
 1. **Errors that keep coming back:** up to 10, each seen in at least 3 sessions. Sessions, times, last seen, one example.
 2. **Loaded at the start of every session:** instruction files with their size and a rough token count.
 3. **Instructions that no longer match the code:** what `vir drift` finds.
-4. **Lessons learned more than once:** accepted `vir connect` rules for this project. Left out when there are none.
 
 ## Rules
 
 - **Nothing leaves the computer.** The page has no JavaScript and no network access (same policy as `vir ui`).
-- **Known kinds of secrets are removed** and private paths are shortened. The page says it can miss some and should be read before sharing.
+- **Private details don't reach the page or the JSON:** names, values, paths, addresses and keys. It still says to read it before sharing.
 - **It never guesses** a cause, a fix or money saved. A person writes the fixes.
 - **An error is counted once,** even when a resumed session copied it. Calls the user refused are not errors.
 - **A session counts for the project** when it worked inside its main checkout, worktrees under it included. Subagent and headless runs are left out.
-- **Works without vir set up.** A missing database or config only leaves out section 4.
+- **Works without vir set up.** Without a config it reads Claude Code's default folder.
 
 ## Approaches
 
@@ -49,11 +48,20 @@ Codex sessions, comparing two reports, a date filter, fixes on the page, worktre
 - **The headline counts every recurring error,** while the table shows the top 10.
 - **What loads at the start follows Claude Code's docs** as read on 2026-12-25. A managed policy file isn't counted yet.
 
-- **Text is redacted harder than for notes,** once, where it is gathered, so the page and the JSON get the same text. It hides tokens, passwords, long ids, phone and account numbers, temp paths and folders outside the project, and sometimes harmless text.
+- **Details are hidden by default.** Removing known kinds of secrets kept missing some in two reviews. Now text comes out only as a known safe message (`command not found: pdftoppm`) or as words from a fixed list, with "…" for the rest. It happens where data is gathered, so the page and the JSON get the same text. `src/report/describe.ts` holds the list.
+- **Lessons were dropped (section 4).** They matched on the folder's name, so two projects called `api` shared them, and a new client has none.
+- **Files outside the project aren't named,** connected tools are shown without their server's name, and the branch isn't shown.
+- **"No such file" is left out,** except for `node_modules`. It is how an agent looks around.
 - **Approval stops and denied calls are two groups without an example,** because the messages quote the command.
 - **Each project has its own folder,** `<name>-<id>`, so two projects with the same name can't overwrite each other.
-- **It refuses the home folder** and anything above it.
+- **It refuses the home folder,** a project whose git folder is the home folder, and a plain folder that holds other projects. A separate git project inside this one isn't counted.
 - **A copied session counts once.** Lines are matched by their `uuid`, oldest file first.
 - **`vir drift` no longer follows linked folders** in a project without git, where a link to a parent never ended.
 
-Result on 2026-12-25: 9 rows for growthq_us, 10 for pripremi.rs, 3 for muninn. Read one by one, 21 of the 22 are real failures or blocks. One is a line of printed text.
+Result on 2026-12-26: 10 rows for growthq_us, the top 10 of 12 for pripremi.rs, 3 for muninn, each in under 5 seconds. Read one by one, all 23 are real failures or blocks.
+
+## Accepted trade-offs
+
+- Some rows are vague on purpose. The full message is in the session on the client's own computer.
+- A command or package name made only of letters is shown, so a word typed in that place would be too. It must recur in 3 sessions.
+- A third privacy review wasn't done.

@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -92,7 +93,6 @@ describe("vir report", () => {
     const dir = join(REPORTS_DIR, readdirSync(REPORTS_DIR)[0]!);
     for (const f of readdirSync(dir)) {
       const text = readFileSync(join(dir, f), "utf8");
-      expect(text).toContain("no such file");
       expect(text).not.toContain("abcdefghijkl");
     }
   });
@@ -109,6 +109,24 @@ describe("vir report", () => {
 
   it.each([["the home folder", () => homedir()], ["a folder above it", () => dirname(homedir())]])("refuses %s", async (_name, path) => {
     expect((await run(path())).out).toContain("inside a project");
+    expect(process.exitCode).toBe(1);
+  });
+
+  it("refuses a project whose git folder is the home folder", async () => {
+    mkdirSync(join(homedir(), "code"), { recursive: true });
+    execFileSync("git", ["init", "-q", homedir()]);
+    try {
+      expect((await run(join(homedir(), "code"))).out).toContain("inside a project");
+      expect(process.exitCode).toBe(1);
+    } finally {
+      for (const d of [".git", "code"]) rmSync(join(homedir(), d), { recursive: true, force: true });
+    }
+  });
+
+  it("refuses a plain folder that holds several projects", async () => {
+    mkdirSync(join(root, "clients", "a", ".git"), { recursive: true });
+    sessions(3);
+    expect((await run(root)).out).toContain("holds other projects");
     expect(process.exitCode).toBe(1);
   });
 

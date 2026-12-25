@@ -1,10 +1,10 @@
 import { existsSync, mkdirSync, statSync } from "node:fs";
-import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { VIR_DIR, ensureVirDir, writePrivateFile } from "../config.js";
 import { collapseHome } from "../diagnostics/doctor.js";
 import { gatherReport } from "../report/gather.js";
 import { renderReport } from "../report/render.js";
+import { ReportScopeError } from "../report/scope.js";
 import * as ui from "../ui/display.js";
 import { openFile } from "./ui.js";
 
@@ -23,14 +23,13 @@ export async function reportCommand(
   };
   if (!existsSync(target) || !statSync(target).isDirectory()) return fail(`not a directory: ${target}`);
 
-  if (`${homedir()}/`.startsWith(target.endsWith("/") ? target : `${target}/`)) {
-    return fail("run it inside a project, not in your home folder or above it");
-  }
-
   const sp = ui.spinner("reading sessions").start();
   let data;
   try {
     data = await gatherReport(target);
+  } catch (err) {
+    if (err instanceof ReportScopeError) return fail(err.message);
+    throw err;
   } finally {
     sp.stop();
   }
@@ -49,6 +48,6 @@ export async function reportCommand(
   if ((data.behind ?? 0) > 0) {
     ui.row(ui.warn(ui.WARN_GLYPH), ui.text(`this checkout is ${data.behind} commit(s) behind the main branch: update it for current instructions`));
   }
-  ui.line(ui.dim("  read it before you share it: it quotes your sessions"));
+  ui.line(ui.dim("  read it before you share it"));
   if (opts.open && !(await open(page))) ui.line(ui.dim("  no browser opener found: open it yourself"));
 }

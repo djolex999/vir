@@ -4,7 +4,7 @@
 
 - **`vir report` shows what keeps going wrong in a project.** It reads the project's Claude Code sessions on your computer and writes one local page: errors that came back in 3 or more sessions, how much loads at the start of every session, and instructions that no longer match the code. No AI, no setup and nothing sent anywhere, so it works on a computer where vir was never set up.
   - The page and a JSON file with the same numbers go to `~/.vir/reports/<project>-<id>/`.
-  - Known kinds of keys are removed, but the page quotes your sessions: read it before you share it.
+  - Details such as names, values, paths and keys are replaced with "…". Common problems are still named, like `command not found: pdftoppm`. Read it before you share it.
   - Claude Code only for now.
 - **`vir drift` finishes in folders without git that link back to themselves.** It used to follow the link forever.
 - **Delegated tasks no longer fill `vir projects`.** Tools that hand work to another agent often make one `.worktrees/<task>` folder per task, and each one used to be its own project.
