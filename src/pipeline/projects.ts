@@ -130,16 +130,29 @@ function worktreeFolderProject(encodedCwd: string, deps?: Partial<DecodeDeps>): 
   return (deps?.isRepo ?? defaultIsRepo)(parent) ? basename(parent) : WORKTREE_PROJECT;
 }
 
-// A deleted task folder can't be decoded back to the name its exclusion was
-// saved under, so match the saved names against the encoded path instead.
-// Returns the excluded name, or "unsure" when the path only ends in one:
-// "fix-secret" is either that folder or `fix/secret`.
-function excludedTask(encodedCwd: string, decisions: Decisions): { name: string } | "unsure" | null {
+// A deleted folder can't be decoded back to the name its exclusion was saved
+// under, so the saved names are matched against the encoded path instead.
+const excludedNames = (decisions: Decisions): string[] =>
+  Object.keys(decisions).filter((k) => decisions[k] === "exclude");
+
+// Only a maybe: "fix-secret" is either that folder or `fix/secret`.
+const endsInExcluded = (encodedCwd: string, decisions: Decisions): boolean =>
+  excludedNames(decisions).some((k) => encodedCwd.endsWith(`-${encodeSegment(k)}`));
+
+function excludedTask(encodedCwd: string, decisions: Decisions): string | undefined {
   const task = encodedCwd.slice(encodedCwd.lastIndexOf(PLAIN_WORKTREE_MARKER) + PLAIN_WORKTREE_MARKER.length);
-  const excluded = Object.keys(decisions).filter((k) => decisions[k] === "exclude");
-  const exact = excluded.find((k) => encodeSegment(k) === task);
-  if (exact !== undefined) return { name: exact };
-  return excluded.some((k) => task.endsWith(`-${encodeSegment(k)}`)) ? "unsure" : null;
+  return excludedNames(decisions).find((k) => encodeSegment(k) === task);
+}
+
+// An undecided project that may be a deleted temp or task folder the user
+// excluded. `vir run` waits for a decision on it like on any undecided project;
+// whatever reads undecided projects has to leave it out.
+export function mayBeExcluded(project: string, decisions: Decisions): boolean {
+  return (
+    decisions[project] === undefined &&
+    (isTempFolder(project) || project.includes(PLAIN_WORKTREE_MARKER)) &&
+    endsInExcluded(project, decisions)
+  );
 }
 
 // The project a folder counts towards. A folder the user already decided on by
@@ -152,18 +165,21 @@ export function folderProjectName(
   decisions: Decisions,
   deps?: Partial<DecodeDeps>,
 ): string {
-  if (isTempFolder(encodedCwd)) return decisions[name] === undefined ? TEMP_PROJECT : name;
+  const own = decisions[name];
+  const deleted = name === encodedCwd;
+  if (isTempFolder(encodedCwd)) {
+    if (own !== undefined) return name;
+    const read = projectDecision(TEMP_PROJECT, decisions) !== "exclude";
+    return read && deleted && endsInExcluded(encodedCwd, decisions) ? name : TEMP_PROJECT;
+  }
   const project = worktreeFolderProject(encodedCwd, deps);
   if (project === null) return name;
-  const own = decisions[name];
   if (own === "include") return name;
   // Nothing under an excluded shared project is read, so no need to look closer.
   if (project === WORKTREE_PROJECT && projectDecision(project, decisions) === "exclude") return project;
   if (own === "exclude") return name;
-  const deleted = name === encodedCwd;
-  const task = deleted ? excludedTask(encodedCwd, decisions) : null;
-  if (task === "unsure") return name; // undecided, so visible and not read
-  return task?.name ?? project;
+  if (!deleted) return project;
+  return excludedTask(encodedCwd, decisions) ?? (endsInExcluded(encodedCwd, decisions) ? name : project);
 }
 
 // The saved decision, or the built-in one: the shared folder projects are

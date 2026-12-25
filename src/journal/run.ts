@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { Config } from "../config.js";
-import { projectDecision } from "../pipeline/projects.js";
+import { mayBeExcluded, projectDecision } from "../pipeline/projects.js";
 import { buildSources, resolveSource, scanAll } from "../sources/registry.js";
 import type { StateDb } from "../state/db.js";
 import { parseJournalFile, type JournalEvent } from "./events.js";
@@ -20,6 +20,11 @@ export interface IngestSummary {
   skippedExcluded: number;
 }
 
+// The journal covers undecided projects too, so it has to leave out the ones
+// that may be an excluded folder.
+const leftOut = (project: string, cfg: Config): boolean =>
+  projectDecision(project, cfg.projects) === "exclude" || mayBeExcluded(project, cfg.projects);
+
 // Copies what transcripts prove into SQLite. Claude Code deletes transcripts
 // after about 30 days, and the journal has to outlive them, so a transcript
 // that vanished keeps its rows. Unchanged files are not parsed again.
@@ -31,7 +36,7 @@ export function ingestJournal(cfg: Config, db: StateDb): IngestSummary {
     const source = resolveSource(sources, s.path);
     try {
       const project = source.projectName(s.path);
-      if (projectDecision(project, cfg.projects) === "exclude") {
+      if (leftOut(project, cfg)) {
         summary.skippedExcluded += 1;
         continue;
       }
@@ -67,7 +72,7 @@ export function ingestJournal(cfg: Config, db: StateDb): IngestSummary {
 }
 
 export function loadJournalSessions(cfg: Config, db: StateDb): JournalSession[] {
-  return db.listJournalSessions().filter((s) => projectDecision(s.project, cfg.projects) !== "exclude");
+  return db.listJournalSessions().filter((s) => !leftOut(s.project, cfg));
 }
 
 export function journalDays(sessions: JournalSession[], timeZone: string): string[] {

@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.46.0 — 2026-12-25
+
+**`vir projects` shows your projects, not every delegated task.**
 
 - **`vir report` shows what keeps going wrong in a project.** It reads the project's Claude Code sessions on your computer and writes one local page: errors that came back in 3 or more sessions, how much loads at the start of every session, and instructions that no longer match the code. No AI, no setup and nothing sent anywhere, so it works on a computer where vir was never set up.
   - The page and a JSON file with the same numbers go to `~/.vir/reports/<project>-<id>/`.
@@ -10,6 +12,7 @@
 - **Delegated tasks no longer fill `vir projects`.** Tools that hand work to another agent often make one `.worktrees/<task>` folder per task, and each one used to be its own project.
   - When `.worktrees/` sits outside any repo, its folders share one project, `worktree-folders`, excluded by default. `vir projects include worktree-folders` tracks them after all. A folder you included by name stays included.
   - When it sits inside a repo, its sessions now count towards that repo's project, like Claude Code's own worktrees, and follow that project's decision.
+- **Deleting a folder no longer undoes its exclusion.** Once a temp or `.worktrees/` folder is deleted, vir can't always read its name back. If it may be one you excluded, `vir journal` now leaves it out, and including `temp-folders` or `worktree-folders` doesn't bring it in. It shows in `vir projects` as undecided.
 
 ## 0.45.2 — 2026-12-24
 
