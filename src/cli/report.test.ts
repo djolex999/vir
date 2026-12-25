@@ -35,7 +35,7 @@ const sessions = (n: number): void => {
       [
         { ...base, type: "user", message: { content: "hi" } },
         { ...base, type: "assistant", message: { content: [{ type: "tool_use", id: `t${i}`, name: "Bash" }] } },
-        { ...base, type: "user", message: { content: [{ type: "tool_result", tool_use_id: `t${i}`, is_error: true, content: "jq: command not found" }] } },
+        { ...base, type: "user", message: { content: [{ type: "tool_result", tool_use_id: `t${i}`, is_error: true, content: "bash: jq: command not found" }] } },
       ]
         .map((l) => JSON.stringify(l))
         .join("\n"),

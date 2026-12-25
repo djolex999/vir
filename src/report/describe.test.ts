@@ -35,8 +35,17 @@ const PRIVATE: Array<[string, string[]]> = [
   ["Error: Cannot find module '/Users/jane/clientB/config'", ["jane", "clientB"]],
   ["PreToolUse:Bash hook error: Blocked: clientB contract", ["clientB", "contract"]],
   ["npm error code hunter2secret", ["hunter2"]],
+  ["Error: customer petrovic: not found", ["petrovic", "command"]],
+  ["bash: hunter2: command not found", ["hunter2"]],
+  ["zsh:1: command not found: petrovic", ["petrovic"]],
+  ["No module named 'petrovic'", ["petrovic"]],
+  ["Error: Cannot find module 'petrovic'", ["petrovic"]],
+  ["petrovic is not installed", ["petrovic"]],
   ["WARN Unsupported engine: wanted: {\"node\":\"20.x\"} (current: {\"node\":\"v22.1.0\",\"clientB\":\"1\"})", ["clientB"]],
 ];
+
+// What the project itself declares.
+const PACKAGES = new Set(["mongoose", "@x/shared"]);
 
 describe("describeError", () => {
   it.each(PRIVATE)("hides the details of: %s", (line, secrets) => {
@@ -47,6 +56,9 @@ describe("describeError", () => {
   it.each([
     ["zsh:1: command not found: pdftoppm", "command not found: pdftoppm"],
     ["-bash: jq: command not found", "command not found: jq"],
+    ["/bin/sh: 1: node: not found", "command not found: node"],
+    ["bash: line 3: python3: command not found", "command not found: python3"],
+    ["zsh:1: command not found: ourtool", "command not found: …"],
     ["(eval):1: ======== not found", "== not found, as a shell command"],
     ["pdftoppm is not installed. Install poppler-utils (e.g. `brew install poppler`)", "pdftoppm is not installed"],
     ["Error: Cannot find module 'mongoose'", "Cannot find module 'mongoose'"],
@@ -62,7 +74,7 @@ describe("describeError", () => {
     ["fatal: not a git repository (or any of the parent directories): .git", "fatal: not a git repository"],
     ["PreToolUse:Bash hook error: Blocked: some reason", "PreToolUse hook error"],
   ])("keeps what a known error is about: %s", (line, shown) => {
-    expect(describeError(line)).toBe(shown);
+    expect(describeError(line, PACKAGES)).toBe(shown);
   });
 
   it("keeps the general words of any other error and nothing else", () => {

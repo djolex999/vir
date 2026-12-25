@@ -8,21 +8,33 @@ const HIDDEN = "…";
 const MAX_INPUT = 1_000;
 const MAX_WORDS = 24;
 
-// Names worth showing: a command, a package. Plain letters, so a password typed
-// where a command belongs doesn't pass.
-const COMMAND = String.raw`[a-z][a-z-]{0,23}\d{0,2}`;
-const PACKAGE = String.raw`(?:@[a-z][a-z-]{0,30}\/)?[a-z][a-z.-]{0,40}\d?`;
+// A name in an error can be anyone's, so it is shown only when it is one of
+// these or something the project itself declares.
+const COMMANDS = new Set(
+  `ack ansible apt apt-get awk aws az bash bat biome brew bun bundle bunx cargo cat clang cmake composer conda convert corepack curl cwebp dart deno diff docker docker-compose dotnet
+  esbuild eslint exiftool fd ffmpeg ffprobe find firebase flutter flyctl fzf gawk gcc gcloud gem gh git glab go gradle grep gsed gtimeout gunzip gzip helm heroku htop identify
+  java javac jest jq just kotlin kubectl less locale lsof lua magick make mix mongo mongosh mvn mypy mysql nc netlify next nginx nmap node nodemon npm npx nvm openssl
+  pandoc parallel patch pdftoppm pdftotext perl php pip pip3 pipx playwright pnpm podman poetry prettier prisma psql pyenv pytest python python2 python3 qpdf railway rbenv realpath redis-cli rg rsync ruby ruff rustc rustup
+  sed shasum shellcheck sqlite3 ssh stripe supabase swift tar terraform tesseract timeout tmux tree ts-node tsc tsx turbo typst unzip uv uvx vercel vim vite vitest watch watchman webpack wget wrangler xargs xcodebuild xcrun xmllint yarn yq zip zstd`.split(/\s+/),
+);
+const PACKAGES = new Set(
+  "anthropic boto3 bs4 cv2 django dotenv fastapi flask httpx jinja2 lxml markdown matplotlib numpy openai openpyxl pandas PIL playwright psycopg2 pydantic pypdf pytest reportlab requests scipy setuptools sklearn sqlalchemy tomllib torch tqdm typer uvicorn weasyprint yaml".split(" "),
+);
 
-type Known = [RegExp, (m: RegExpMatchArray) => string];
+type Named = (name: string | undefined) => string;
+type Known = [RegExp, (m: RegExpMatchArray, named: Named) => string];
+
+// Only a shell says "command not found" this way: "customer x: not found"
+// is somebody's own message.
+const SHELL = String.raw`^(?:\(eval\)|-?(?:[/\w]*/)?(?:ba|z|da)?sh)(?::(?: line)? ?\d+)?: `;
+
 const KNOWN: Known[] = [
-  [new RegExp(String.raw`\bcommand not found: (${COMMAND})$`), (m) => `command not found: ${m[1]}`],
-  [new RegExp(String.raw`(?:^|[\s:])(${COMMAND}): (?:command )?not found$`), (m) => `command not found: ${m[1]}`],
-  [/\bcommand not found\b/, () => "command not found"],
-  [/(?:^|\s)={2,} not found$/, () => "== not found, as a shell command"],
-  [new RegExp(String.raw`^(${COMMAND}) is not installed\b`), (m) => `${m[1]} is not installed`],
-  [new RegExp(String.raw`\bCannot find (?:module|package) '(${PACKAGE})'`), (m) => `Cannot find module '${m[1]}'`],
-  [/\bCannot find (?:module|package) /, () => `Cannot find module '${HIDDEN}'`],
-  [/\bNo module named '?([a-z][a-z_]{0,30})\b(?!\d)/, (m) => `No module named ${m[1]}`],
+  [new RegExp(String.raw`${SHELL}={2,} not found$`), () => "== not found, as a shell command"],
+  [new RegExp(String.raw`${SHELL}command not found: (\S+)$`), (m, named) => `command not found: ${named(m[1])}`],
+  [new RegExp(String.raw`${SHELL}(\S+): (?:command )?not found$`), (m, named) => `command not found: ${named(m[1])}`],
+  [/^(\S+) is not installed\b/, (m, named) => `${named(m[1])} is not installed`],
+  [/\bCannot find (?:module|package) '([^']*)'/, (m, named) => `Cannot find module '${named(m[1])}'`],
+  [/\bNo module named '?([\w.]+)/, (m, named) => `No module named ${named(m[1])}`],
   [/\bnode_modules\b.*\bNo such file or directory\b/, () => "node_modules: No such file or directory"],
   [/\bUnsupported engine: wanted: \{"node":"([\d.x^>=<~| ]{1,20})"/, (m) => `Unsupported engine: the project wants node ${m[1]}`],
   [/\bno matches found: /, () => "no matches found, for a * the shell tried to expand"],
@@ -78,11 +90,13 @@ function generalWords(line: string): string | null {
   return said.charAt(0).toUpperCase() + said.slice(1);
 }
 
-export function describeError(line: string): string | null {
+// declared: package names from the project's own package.json files.
+export function describeError(line: string, declared: ReadonlySet<string> = new Set()): string | null {
+  const named: Named = (name) => (name !== undefined && (COMMANDS.has(name) || PACKAGES.has(name) || declared.has(name)) ? name : HIDDEN);
   const text = line.slice(0, MAX_INPUT);
   for (const [re, show] of KNOWN) {
     const m = text.match(re);
-    if (m !== null) return show(m);
+    if (m !== null) return show(m, named);
   }
   return LOOKING.test(text) ? null : generalWords(text);
 }

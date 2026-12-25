@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { configExists, loadConfig } from "../config.js";
-import { git } from "../drift/codeIndex.js";
+import { CodeIndex, git } from "../drift/codeIndex.js";
 import { repoSlug, runDrift } from "../drift/run.js";
 import { readVirVersion } from "../version.js";
 import { safeReference } from "./describe.js";
@@ -62,7 +62,15 @@ function commitsBehind(checkout: string): number | null {
 export async function gatherReport(path: string, deps: Partial<ReportDeps> = {}): Promise<ReportData> {
   const { checkout, root } = resolveScope(path);
   const slug = repoSlug(checkout);
-  const scan = await scanErrors(root, deps.projectsDir ?? defaultProjectsDir());
+  let declared: ReadonlySet<string> | null = null;
+  const packages = (): ReadonlySet<string> => {
+    if (declared === null) {
+      const index = new CodeIndex(checkout);
+      declared = new Set([...index.allDeps(), ...index.ownNames()]);
+    }
+    return declared;
+  };
+  const scan = await scanErrors(root, deps.projectsDir ?? defaultProjectsDir(), packages);
   // Nothing to report: don't walk a folder that may hold anything.
   const docs = scan.sessions === 0 ? [] : runDrift(checkout).docs;
   return {

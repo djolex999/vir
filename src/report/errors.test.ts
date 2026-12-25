@@ -92,7 +92,7 @@ describe("scanErrors", () => {
 
   it("reports an error from three sessions and not one from two", async () => {
     times(3, "pdftoppm is not installed");
-    times(2, "jq: command not found");
+    times(2, "bash: jq: command not found");
     const r = await scanErrors(root, projects);
     expect(r).toMatchObject({ sessions: 5, toolCalls: 5, errors: 5 });
     expect(r.recurring).toEqual([
@@ -145,22 +145,29 @@ describe("scanErrors", () => {
     expect(r.recurring).toMatchObject([{ tool: "Claude app, pull requests" }]);
   });
 
+  it("leaves out a deleted folder it can no longer check, but not a deleted worktree", async () => {
+    times(3, "bash: jq: command not found", { cwd: join(root, "gone") });
+    expect(await scanErrors(root, projects)).toMatchObject({ sessions: 0 });
+    times(3, "bash: jq: command not found", { cwd: join(root, ".claude", "worktrees", "old", "src") });
+    expect(await scanErrors(root, projects)).toMatchObject({ sessions: 3 });
+  });
+
   it("counts a call once when a resumed session copied it", async () => {
-    times(3, "jq: command not found", { id: "same" });
+    times(3, "bash: jq: command not found", { id: "same" });
     const r = await scanErrors(root, projects);
     expect(r).toMatchObject({ toolCalls: 1, errors: 1, recurring: [] });
   });
 
   it("leaves out a neighbour with the same prefix, subagents and headless runs", async () => {
-    times(3, "jq: command not found", { cwd: `${root}-api` });
-    times(3, "jq: command not found", { sidechain: true });
-    times(3, "jq: command not found", { entrypoint: "sdk-cli" });
+    times(3, "bash: jq: command not found", { cwd: `${root}-api` });
+    times(3, "bash: jq: command not found", { sidechain: true });
+    times(3, "bash: jq: command not found", { entrypoint: "sdk-cli" });
     const r = await scanErrors(root, projects);
     expect(r).toMatchObject({ sessions: 0, toolCalls: 0, recurring: [] });
   });
 
   it("skips a broken line and keeps the rest", async () => {
-    times(3, "jq: command not found", { tail: '\n{"type":"assist' });
+    times(3, "bash: jq: command not found", { tail: '\n{"type":"assist' });
     expect((await scanErrors(root, projects)).recurring).toMatchObject([{ sessions: 3 }]);
   });
 
@@ -171,19 +178,20 @@ describe("scanErrors", () => {
     expect(JSON.stringify(r)).not.toMatch(/ana|petrovic|clientB/i);
   });
 
-  it("leaves out a separate project kept inside this one", async () => {
-    mkdirSync(join(root, "vendor", "clientB", ".git"), { recursive: true });
-    times(3, "jq: command not found", { cwd: join(root, "vendor", "clientB") });
+  it.each([["", "vendor/clientB"], [", however deep", "a/b/c/d/e/f/clientB"]])("leaves out a separate project kept inside this one%s", async (_name, path) => {
+    mkdirSync(join(root, path, ".git"), { recursive: true });
+    mkdirSync(join(root, path, "src"));
+    times(3, "bash: jq: command not found", { cwd: join(root, path, "src") });
     expect(await scanErrors(root, projects)).toMatchObject({ sessions: 0, recurring: [] });
   });
 
   it("shows ten at most, most sessions first", async () => {
-    const letters = "abcdefghijkl".split("");
-    letters.forEach((l, i) => times(i === 11 ? 4 : 3, `${l}${l}tool: command not found`));
+    const commands = "awk aws brew bun cargo curl docker gh git go java jq".split(" ");
+    commands.forEach((c, i) => times(i === 11 ? 4 : 3, `bash: ${c}: command not found`));
     const { recurring: r, recurringTotal } = await scanErrors(root, projects);
     expect(recurringTotal).toBe(12);
     expect(r).toHaveLength(10);
-    expect(r[0]).toMatchObject({ sessions: 4, example: "command not found: lltool" });
+    expect(r[0]).toMatchObject({ sessions: 4, example: "command not found: jq" });
   });
 
   it("stays fast on a very long line", async () => {
@@ -194,7 +202,7 @@ describe("scanErrors", () => {
   });
 
   it("doesn't count a copy of a session as another session", async () => {
-    for (let i = 0; i < 3; i += 1) session(["jq: command not found"], { id: "same", uuid: "u1" });
+    for (let i = 0; i < 3; i += 1) session(["bash: jq: command not found"], { id: "same", uuid: "u1" });
     expect(await scanErrors(root, projects)).toMatchObject({ sessions: 1, errors: 1 });
   });
 

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { encodeSegment, readTranscriptHead, sniffAgentEntrypoint } from "../pipeline/projects.js";
 import { describeError, toolLabel } from "./describe.js";
-import { nestedProjects } from "./scope.js";
+import { belongsTo } from "./scope.js";
 
 // `vir report`: the errors a project's agents keep running into, counted from
 // Claude Code's transcripts. Deterministic, so it says what happened and never why.
@@ -132,16 +132,15 @@ function transcripts(root: string, projectsDir: string): string[] {
     .map((f) => f.path);
 }
 
-export async function scanErrors(root: string, projectsDir: string): Promise<ErrorScan> {
+// declared: the project's own package names, asked for only when there is an error to describe.
+export async function scanErrors(root: string, projectsDir: string, declared: () => ReadonlySet<string> = () => new Set()): Promise<ErrorScan> {
   const scan: ErrorScan = { sessions: 0, toolCalls: 0, errors: 0, from: null, to: null, recurring: [], recurringTotal: 0 };
   const groups = new Map<string, RecurringError & { in: Set<string> }>();
   // Across files: a resumed session starts with a copy of the old one.
   const tools = new Map<string, string>();
   const failed = new Set<string>();
   const lines = new Set<string>();
-  const under = (cwd: string, dir: string): boolean => cwd === dir || cwd.startsWith(`${dir}/`);
-  const others = nestedProjects(root);
-  const inside = (cwd: string): boolean => under(cwd, root) && !others.some((o) => under(cwd, o));
+  const inside = belongsTo(root);
 
   for (const file of transcripts(root, projectsDir)) {
     if (sniffAgentEntrypoint(readTranscriptHead(file)) !== null) continue;
@@ -182,7 +181,7 @@ export async function scanErrors(root: string, projectsDir: string): Promise<Err
           const said = errorLine(text, tool === "Bash");
           if (said === null || APP_TOOL.test(tool) || APP_MESSAGE.test(said)) continue;
           const blocked = DENIED.test(said) ? "denied" : APPROVAL.test(said) ? "approval" : null;
-          const example = blocked === null ? describeError(said) : "";
+          const example = blocked === null ? describeError(said, declared()) : "";
           if (example === null) continue;
           const label = toolLabel(tool);
           const key = blocked ?? `${label}: ${example}`;

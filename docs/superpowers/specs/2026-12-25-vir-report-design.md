@@ -58,10 +58,11 @@ Codex sessions, comparing two reports, a date filter, fixes on the page, worktre
 - **A copied session counts once.** Lines are matched by their `uuid`, oldest file first.
 - **`vir drift` no longer follows linked folders** in a project without git, where a link to a parent never ended.
 
-Result on 2026-12-25: 10 rows for growthq_us, the top 10 of 11 for pripremi.rs, 3 for muninn, each in under 5 seconds. Read one by one, all 23 are real failures or blocks.
+Result on 2026-12-25: the top 10 of 11 rows for growthq_us and for pripremi.rs, 3 for muninn, each in under 5 seconds. Read one by one, all 23 are real failures or blocks.
 
 ## Accepted trade-offs
 
 - Some rows are vague on purpose. The full message is in the session on the client's own computer.
-- A command or package name made only of letters is shown, so a word typed in that place would be too. It must recur in 3 sessions.
+- A missing command or package is named only when it is well known or the project declares it. Others show as "…".
+- Sessions in a subfolder that was deleted aren't counted, because it can't be checked. Deleted worktrees are.
 - A third privacy review wasn't done.
