@@ -1,11 +1,11 @@
 import { escapeXml as e } from "../daemon/launchd.js";
 import { CSS, day, plural, section, table } from "../dashboard/render.js";
-import { scrub } from "../pipeline/scrubber.js";
 import { MAX_SHOWN, MIN_SESSIONS } from "./errors.js";
 import type { ReportData } from "./gather.js";
 
 // One static page, same rules as `vir ui`: no JavaScript, no network, and every
-// value from a transcript or the repo goes through e(), as text only.
+// value from a transcript or the repo goes through e(), as text only. Secrets
+// are already gone: gather.ts redacts, so the JSON gets the same text.
 
 const EXTRA_CSS = `
 .said{font:.92em/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:400;user-select:text}
@@ -16,6 +16,12 @@ th .why{display:block;font-weight:400;color:var(--muted);font-size:14px;margin-t
 const count = (n: number): string => n.toLocaleString("en-US");
 const kb = (bytes: number): string => (bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(bytes < 10_240 ? 1 : 0)} KB`);
 
+// Rows that stand for many messages, by key.
+const BLOCKED: Record<string, string> = {
+  approval: "Commands Claude Code didn’t run by itself<span class=\"why\">They needed approval, or it couldn’t check them.</span>",
+  denied: "Calls that were denied<span class=\"why\">By the project’s settings or Claude Code’s own safety checks. Some of these blocks are right.</span>",
+};
+
 function errorsSection(d: ReportData): string {
   const { scan } = d;
   const note = `Failed tool calls seen in ${MIN_SESSIONS} or more sessions, top ${MAX_SHOWN} shown. Test and type errors are left out: they are part of the work.`;
@@ -24,10 +30,7 @@ function errorsSection(d: ReportData): string {
   }
   const rows = scan.recurring.map((r) => {
     const example = `<span class="said">${e(r.example)}</span>`;
-    const what =
-      r.key === "approval"
-        ? `Commands Claude Code didn’t run by itself<span class="why">They needed approval, or it couldn’t check them. For example: ${example}</span>`
-        : `${example}${r.tool === "Bash" ? "" : `<span class="why">Tool: ${e(r.tool)}</span>`}`;
+    const what = BLOCKED[r.key] ?? `${example}${r.tool === "Bash" ? "" : `<span class="why">Tool: ${e(r.tool)}</span>`}`;
     return [what, `${r.sessions} of ${scan.sessions}`, count(r.times), day(r.lastSeen, "unknown")];
   });
   return section(
@@ -54,16 +57,16 @@ function outdatedSection(d: ReportData): string {
   const note = "Files, commands and packages named in CLAUDE.md or the README. Some can be false alarms, such as files git ignores.";
   if (d.outdated.length === 0) return section(title, note, "<p>Nothing outdated found.</p>");
   const rows = d.outdated.map((o) => [
-    `<span class="said">${e(scrub(o.text))}</span>`,
+    `<span class="said">${e(o.text)}</span>`,
     `${e(o.doc)}, line ${o.line}`,
-    e(scrub(o.detail)) + (o.now === null ? "" : `. Now: <span class="said">${e(scrub(o.now))}</span>`),
+    e(o.detail) + (o.now === null ? "" : `. Now: <span class="said">${e(o.now)}</span>`),
   ]);
   return section(title, note, table("Outdated instructions", [{ label: "It says" }, { label: "Where" }, { label: "What vir found" }], rows));
 }
 
 function lessonsSection(d: ReportData): string {
   if (d.lessons.length === 0) return "";
-  const rows = d.lessons.map((l) => [`<span class="plain">${e(scrub(l.rule))}</span>`, String(l.sessions)]);
+  const rows = d.lessons.map((l) => [`<span class="plain">${e(l.rule)}</span>`, String(l.sessions)]);
   return section("Lessons learned more than once", "", table("Accepted rules", [{ label: "Lesson" }, { label: "Sessions", number: true }], rows));
 }
 

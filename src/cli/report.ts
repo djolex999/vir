@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, statSync } from "node:fs";
+import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { VIR_DIR, ensureVirDir, writePrivateFile } from "../config.js";
 import { collapseHome } from "../diagnostics/doctor.js";
@@ -22,6 +23,10 @@ export async function reportCommand(
   };
   if (!existsSync(target) || !statSync(target).isDirectory()) return fail(`not a directory: ${target}`);
 
+  if (`${homedir()}/`.startsWith(target.endsWith("/") ? target : `${target}/`)) {
+    return fail("run it inside a project, not in your home folder or above it");
+  }
+
   const sp = ui.spinner("reading sessions").start();
   let data;
   try {
@@ -32,7 +37,7 @@ export async function reportCommand(
   if (data.scan.sessions === 0) return fail(`no Claude Code sessions found for ${data.project} on this computer`);
 
   ensureVirDir();
-  const dir = join(REPORTS_DIR, data.project);
+  const dir = join(REPORTS_DIR, data.id);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const d = new Date(data.generatedAt);
   const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

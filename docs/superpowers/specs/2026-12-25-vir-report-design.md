@@ -20,7 +20,7 @@ Measured on the owner's machine: `vir connect` had found one recurring rule acro
 ## Rules
 
 - **Nothing leaves the computer.** The page has no JavaScript and no network access (same policy as `vir ui`).
-- **Secrets are scrubbed** with the existing scrubber. The page says it can miss some and should be read before sharing.
+- **Known kinds of secrets are removed** and private paths are shortened. The page says it can miss some and should be read before sharing.
 - **It never guesses** a cause, a fix or money saved. A person writes the fixes.
 - **An error is counted once,** even when a resumed session copied it. Calls the user refused are not errors.
 - **A session counts for the project** when it worked inside its main checkout, worktrees under it included. Subagent and headless runs are left out.
@@ -49,4 +49,11 @@ Codex sessions, comparing two reports, a date filter, fixes on the page, worktre
 - **The headline counts every recurring error,** while the table shows the top 10.
 - **What loads at the start follows Claude Code's docs** as read on 2026-12-25. A managed policy file isn't counted yet.
 
-Result on 2026-12-25: 8 rows for growthq_us, 10 for pripremi.rs, 2 for muninn, each in under 5 seconds. Read one by one, 19 of the 20 are real failures or blocks. One is a line of printed text.
+- **Text is redacted harder than for notes,** once, where it is gathered, so the page and the JSON get the same text. It hides tokens, passwords, long ids, phone and account numbers, temp paths and folders outside the project, and sometimes harmless text.
+- **Approval stops and denied calls are two groups without an example,** because the messages quote the command.
+- **Each project has its own folder,** `<name>-<id>`, so two projects with the same name can't overwrite each other.
+- **It refuses the home folder** and anything above it.
+- **A copied session counts once.** Lines are matched by their `uuid`, oldest file first.
+- **`vir drift` no longer follows linked folders** in a project without git, where a link to a parent never ended.
+
+Result on 2026-12-25: 9 rows for growthq_us, 10 for pripremi.rs, 3 for muninn. Read one by one, 21 of the 22 are real failures or blocks. One is a line of printed text.

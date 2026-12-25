@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VIR_DIR } from "../config.js";
 import { encodeSegment } from "../pipeline/projects.js";
@@ -55,6 +55,61 @@ describe("vir report", () => {
     expect(JSON.parse(readFileSync(join(dir, files[1]!), "utf8"))).toMatchObject({ scan: { sessions: 3, recurring: [{ sessions: 3 }] } });
     expect(statSync(join(dir, files[0]!)).mode & 0o777).toBe(0o600);
     expect(opener).toHaveBeenCalledWith(join(dir, files[0]!));
+  });
+
+  it("keeps two projects with the same folder name apart", async () => {
+    const parent = root;
+    for (const client of ["a", "b"]) {
+      root = join(parent, client, "web");
+      mkdirSync(root, { recursive: true });
+      sessions(client === "a" ? 1 : 2);
+      await run(root, false);
+    }
+    root = parent;
+    const dirs = readdirSync(REPORTS_DIR);
+    expect(dirs).toHaveLength(2);
+    expect(dirs.every((d) => /^web-[0-9a-f]{8}$/.test(d))).toBe(true);
+  });
+
+  it("names a project whose folder has no Latin letters", async () => {
+    const parent = root;
+    root = join(parent, "проект");
+    mkdirSync(root);
+    sessions(1);
+    const { opener } = await run(root);
+    const page = (opener.mock.calls as unknown as string[][])[0]![0]!;
+    root = parent;
+    expect(page).toMatch(/reports\/project-[0-9a-f]{8}\//);
+    expect(readFileSync(page, "utf8")).toContain("in проект</h1>");
+  });
+
+  it("writes no key from CLAUDE.md to the page or the JSON", async () => {
+    const key = "sk-ant-api03-abcdefghijklmnopqrstuvwxyz123456";
+    mkdirSync(join(root, "src"));
+    writeFileSync(join(root, "CLAUDE.md"), `Read \`src/${key}.ts\` first.`);
+    sessions(1);
+    await run(root, false);
+    const dir = join(REPORTS_DIR, readdirSync(REPORTS_DIR)[0]!);
+    for (const f of readdirSync(dir)) {
+      const text = readFileSync(join(dir, f), "utf8");
+      expect(text).toContain("no such file");
+      expect(text).not.toContain("abcdefghijkl");
+    }
+  });
+
+  it("keeps the names of Claude Code's own files", async () => {
+    mkdirSync(join(homedir(), ".claude"), { recursive: true });
+    writeFileSync(join(homedir(), ".claude", "CLAUDE.md"), "me");
+    sessions(1);
+    const { opener } = await run(root);
+    const page = (opener.mock.calls as unknown as string[][])[0]![0]!;
+    rmSync(join(homedir(), ".claude", "CLAUDE.md"));
+    expect(readFileSync(page, "utf8")).toContain("~/.claude/CLAUDE.md");
+  });
+
+  it.each([["the home folder", () => homedir()], ["a folder above it", () => dirname(homedir())]])("refuses %s", async (_name, path) => {
+    expect((await run(path())).out).toContain("inside a project");
+    expect(process.exitCode).toBe(1);
   });
 
   it("doesn't open the page with --no-open", async () => {

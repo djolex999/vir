@@ -14,7 +14,7 @@
 
 - No model call and no network. No new dependency.
 - At most 10 errors, each in at least 3 sessions.
-- Files go to `~/.vir/reports/<slug>/<YYYY-MM-DD>.html` and `.json`, written with `writePrivateFile`.
+- Files go to `~/.vir/reports/<slug>-<id>/<YYYY-MM-DD>.html` and `.json`, written with `writePrivateFile`.
 - Every value from a transcript or repo goes through `scrub` and then the HTML escaper.
 - `vir ui` output doesn't change.
 

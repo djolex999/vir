@@ -1,8 +1,8 @@
-import { createReadStream, readdirSync } from "node:fs";
+import { createReadStream, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { encodeSegment, readTranscriptHead, sniffAgentEntrypoint } from "../pipeline/projects.js";
-import { scrub } from "../pipeline/scrubber.js";
+import { redact } from "./redact.js";
 
 // `vir report`: the errors a project's agents keep running into, counted from
 // Claude Code's transcripts. Deterministic, so it says what happened and never why.
@@ -14,7 +14,7 @@ const MAX_EXAMPLE = 220;
 export interface RecurringError {
   key: string;
   tool: string;
-  // One message as it appeared, scrubbed.
+  // One message as it appeared, redacted. Empty for approval and denied calls.
   example: string;
   sessions: number;
   times: number;
@@ -33,16 +33,32 @@ export interface ErrorScan {
 }
 
 const REFUSED = /^(The user doesn't want to|\[Request interrupted)/;
-// Claude Code's own messages for a command it wouldn't run by itself. Worded
-// many ways, one thing to fix: the project's permission settings.
+// Claude Code's own messages for a call it didn't run. They are worded many
+// ways and quote the command, so each kind is one group without an example.
 const APPROVAL =
   /requires approval|can't be checked before it runs|expansion obfuscation|^Brace expansion|was blocked\. For security|untrusted hooks|cannot be resolved statically/;
+const DENIED = /^Permission (for|to) .*\bdenied\b|was blocked by a deny rule/;
+
+// Shells and Python name what is missing. Checked first: "zsh:1: …" looks like
+// a search hit and "-bash: …" like a diff.
+const NOT_INSTALLED = /\bcommand not found\b|\bNo module named\b/;
 const SAYS_ERROR =
-  /\b(error|cannot|can't|could not|couldn't|unable to|not found|no such file|not installed|not allowed|not permitted|permission denied|unsupported|missing|failed|fatal|invalid|unknown (option|command)|timed out|refused|does not exist|unmatched|no matches found|blocked by a deny rule)\b/i;
-// Tests and types fail many times on the way to working code. That is the work.
-const NORMAL_WORK = /^(FAIL|×|✗|❯|AssertionError|Tests? |Test Files )|Failed Tests \d|error TS(?!2307)\d+/;
-// Printed content rather than a message: search hits, diffs, markdown.
-const CONTENT = /^([\w@./-]+:\d+[:-]|[+\-#>|*] ?)|[;{}]$/;
+  /\b(error|cannot|can't|could not|couldn't|unable to|not found|no such file|not installed|not allowed|not permitted|permission denied|unsupported|missing|failed|fatal|invalid|unknown (option|command)|timed out|refused|does not exist|unmatched|no matches found)\b/i;
+// Tests, types and lint fail many times on the way to working code. That is the work.
+const NORMAL_WORK = [
+  /^(FAIL|FAILED|×|✗|❯|AssertionError|Tests?:? |Test (Files|Suites)|--- FAIL)/,
+  /Failed Tests \d/,
+  /^=*\s*\d+ (failed|passed|errors?)\b/,
+  /^test result: /,
+  /\berror(\[E\d+\]| TS(?!2307)\d+)/,
+  /^error: (could not compile|aborting due to)/,
+  /^Found \d+ errors?\b/,
+  /: error: .*\[[\w-]+\]$/,
+  /^\d+:\d+\s+(error|warning)\b/,
+  /^✖ \d+ problems?/,
+];
+// Printed content rather than a message: search hits, diffs, markdown, code.
+const CONTENT = /^([\w@./-]+:\d+[:-]|[+\-#>|*] ?|[{}]|(const|let|var|import|export|return|throw|if|for|while|function|class|def)\b)|[;{]$/;
 
 // The Claude app driving itself: nothing in the project causes or fixes these.
 const APP_TOOL = /^mcp__(ccd_(?!pr__)\w+?|computer-use|terminal)__/;
@@ -54,13 +70,18 @@ export function errorLine(text: string, shell = true): string | null {
     .replace(/\u001b\[[0-9;]*[A-Za-z]/g, "")
     .replace(/<\/?tool_use_error>/g, "")
     .split("\n")
-    .map((l) => l.trim())
+    .map((l) => l.trimEnd())
     .filter((l) => l !== "" && !/^Exit code \d+$/.test(l));
-  const first = lines[0];
+  const first = lines[0]?.trim();
   if (first === undefined || REFUSED.test(first)) return null;
-  if (APPROVAL.test(first)) return first;
-  if (lines.some((l) => l.startsWith("Traceback (most recent call last)"))) return lines[lines.length - 1] ?? null;
-  const said = lines.find((l) => SAYS_ERROR.test(l) && !NORMAL_WORK.test(l) && !CONTENT.test(l));
+  if (APPROVAL.test(first) || DENIED.test(first)) return first;
+  // The exception is the first line after the last traceback that isn't
+  // indented. What the program printed after it is data, not the error.
+  const trace = lines.findLastIndex((l) => l.trim().startsWith("Traceback (most recent call last)"));
+  if (trace !== -1) return lines.slice(trace + 1).find((l) => /^\S/.test(l)) ?? null;
+  const said = lines
+    .map((l) => l.trim())
+    .find((l) => NOT_INSTALLED.test(l) || (SAYS_ERROR.test(l) && !NORMAL_WORK.some((re) => re.test(l)) && !CONTENT.test(l)));
   return said ?? (shell ? null : first);
 }
 
@@ -85,6 +106,7 @@ interface Block {
   content?: unknown;
 }
 interface Line {
+  uuid?: unknown;
   cwd?: unknown;
   isSidechain?: unknown;
   timestamp?: unknown;
@@ -98,7 +120,8 @@ function textOf(content: unknown): string {
 }
 
 // A folder name encodes its path with every separator as "-", so `my-app-api`
-// also starts with `my-app`. Each line's own `cwd` settles it later.
+// also starts with `my-app`. Each line's own `cwd` settles it later. Oldest
+// first, so a resumed session's copied lines belong to the original.
 function transcripts(root: string, projectsDir: string): string[] {
   let folders: string[];
   try {
@@ -106,15 +129,19 @@ function transcripts(root: string, projectsDir: string): string[] {
   } catch {
     return [];
   }
-  return folders.flatMap((d) => {
-    try {
-      return readdirSync(join(projectsDir, d))
-        .filter((f) => f.endsWith(".jsonl"))
-        .map((f) => join(projectsDir, d, f));
-    } catch {
-      return [];
-    }
-  });
+  return folders
+    .flatMap((d) => {
+      try {
+        return readdirSync(join(projectsDir, d))
+          .filter((f) => f.endsWith(".jsonl"))
+          .map((f) => join(projectsDir, d, f))
+          .map((path) => ({ path, mtime: statSync(path).mtimeMs }));
+      } catch {
+        return [];
+      }
+    })
+    .sort((a, b) => a.mtime - b.mtime || a.path.localeCompare(b.path))
+    .map((f) => f.path);
 }
 
 function clip(s: string): string {
@@ -127,6 +154,7 @@ export async function scanErrors(root: string, projectsDir: string): Promise<Err
   // Across files: a resumed session starts with a copy of the old one.
   const tools = new Map<string, string>();
   const failed = new Set<string>();
+  const lines = new Set<string>();
   const inside = (cwd: string): boolean => cwd === root || cwd.startsWith(`${root}/`);
   const relative = (s: string): string =>
     s.replaceAll(`${root}/`, "").replace(/\.claude\/worktrees\/[^/\s]+\//g, "");
@@ -144,6 +172,10 @@ export async function scanErrors(root: string, projectsDir: string): Promise<Err
         }
         if (typeof line !== "object" || line === null) continue;
         if (line.isSidechain === true || typeof line.cwd !== "string" || !inside(line.cwd)) continue;
+        if (typeof line.uuid === "string") {
+          if (lines.has(line.uuid)) continue;
+          lines.add(line.uuid);
+        }
         if (!counted) scan.sessions += 1;
         counted = true;
         const at = typeof line.timestamp === "string" ? line.timestamp : null;
@@ -165,8 +197,9 @@ export async function scanErrors(root: string, projectsDir: string): Promise<Err
           scan.errors += 1;
           const said = errorLine(text, tool === "Bash");
           if (said === null || APP_TOOL.test(tool) || APP_MESSAGE.test(said)) continue;
-          const example = clip(scrub(relative(said)).replace(/^[.\s|]+(?=\S+\s)/, ""));
-          const key = APPROVAL.test(said) ? "approval" : `${tool}: ${groupKey(example)}`;
+          const blocked = DENIED.test(said) ? "denied" : APPROVAL.test(said) ? "approval" : null;
+          const example = blocked === null ? clip(redact(relative(said)).replace(/^[.\s|]+(?=\S+\s)/, "")) : "";
+          const key = blocked ?? `${tool}: ${groupKey(example)}`;
           const g = groups.get(key) ?? { key, tool, example, sessions: 0, times: 0, lastSeen: null, in: new Set<string>() };
           g.times += 1;
           g.in.add(file);

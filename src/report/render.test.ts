@@ -54,7 +54,11 @@ describe("renderReport", () => {
   });
 
   it("explains approval stops instead of quoting one as if it were the problem", () => {
-    expect(renderReport(data([error({ key: "approval", example: "This command requires approval" })]))).toContain("Commands Claude Code didn’t run by itself");
+    expect(renderReport(data([error({ key: "approval", example: "" })]))).toContain("Commands Claude Code didn’t run by itself");
+  });
+
+  it("says a denied call can be right", () => {
+    expect(renderReport(data([error({ key: "denied", example: "" })]))).toContain("Calls that were denied");
   });
 
   it("shows text from sessions and docs as text, never as markup", () => {
@@ -70,12 +74,6 @@ describe("renderReport", () => {
     expect(html).not.toContain("<img");
     expect(html).not.toContain("<script");
     expect(html).toContain("default-src 'none'; style-src 'unsafe-inline'");
-  });
-
-  it("redacts keys in outdated instructions and lessons", () => {
-    const key = "sk-ant-api03-abcdefghijklmnopqrstuvwxyz123456";
-    const html = renderReport(data([], { outdated: [{ doc: "CLAUDE.md", line: 2, text: key, detail: "gone", now: null }], lessons: [{ rule: `use ${key}`, sessions: 3 }] }));
-    expect(html).not.toContain("abcdefghijkl");
   });
 
   it("adds up what loads at the start, and leaves lessons out when there are none", () => {

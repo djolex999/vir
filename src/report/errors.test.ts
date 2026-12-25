@@ -9,6 +9,12 @@ describe("errorLine", () => {
   it.each([
     ["skips the exit code", "Exit code 1\nls: docs/x: No such file or directory", "ls: docs/x: No such file or directory"],
     ["takes the end of a traceback", 'Traceback (most recent call last):\n  File "a.py", line 1\nModuleNotFoundError: No module named \'yaml\'', "ModuleNotFoundError: No module named 'yaml'"],
+    ["stops at the end of the traceback, not of the output", "Traceback (most recent call last):\n  File \"a.py\", line 1\nKeyError: 'x'\nJane Doe,1990-02-03", "KeyError: 'x'"],
+    ["reads the last of two tracebacks", "Traceback (most recent call last):\n  File \"a.py\"\nKeyError: 'x'\n\nDuring handling of the above exception, another exception occurred:\n\nTraceback (most recent call last):\n  File \"b.py\"\nValueError: bad\nrow 1", "ValueError: bad"],
+    ["knows zsh's missing command", "zsh:1: command not found: pdftoppm", "zsh:1: command not found: pdftoppm"],
+    ["knows bash's missing command", "-bash: jq: command not found", "-bash: jq: command not found"],
+    ["knows a missing Python module", "/usr/bin/python3: No module named pytest", "/usr/bin/python3: No module named pytest"],
+    ["keeps an error that ends in JSON", 'Error: request failed {"code":"42P01"}', 'Error: request failed {"code":"42P01"}'],
     ["unwraps a tool error", "<tool_use_error>File does not exist.</tool_use_error>", "File does not exist."],
     ["keeps a missing module, which is a setup problem", "src/a.ts(3,1): error TS2307: Cannot find module '@x/y'", "src/a.ts(3,1): error TS2307: Cannot find module '@x/y'"],
     ["ignores colour codes", "\u001b[31mfatal: not a git repository\u001b[0m", "fatal: not a git repository"],
@@ -22,6 +28,13 @@ describe("errorLine", () => {
     ["a failing test, which is normal work", "Exit code 1\nFAIL src/a.test.ts > adds\nAssertionError: expected 1 to be 2"],
     ["a type error, which is normal work", "Exit code 2\nsrc/a.ts(3,1): error TS2339: Property 'x' does not exist on type 'Y'"],
     ["a test summary, which is normal work", "Exit code 1\n⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯"],
+    ["a Jest summary", "Tests:       1 failed, 5 passed, 6 total"],
+    ["a pytest summary", "=== 1 failed, 4 passed in 0.12s ===\n1 failed, 4 passed in 0.12s\nFAILED tests/a.py::test_x - assert 1 == 2"],
+    ["a cargo test summary", "test result: FAILED. 1 passed; 1 failed; 0 ignored"],
+    ["a Rust compile error", "error[E0308]: mismatched types\nerror: could not compile `app` (lib) due to 1 previous error"],
+    ["a mypy result", "app/a.py:3: error: Incompatible return value  [return-value]\nFound 1 error in 1 file (checked 4 source files)"],
+    ["an ESLint result", "3:10  error  'x' is not defined  no-undef\n✖ 1 problem (1 error, 0 warnings)"],
+    ["a Go test failure", "--- FAIL: TestAdd (0.00s)\nFAIL\tapp/add 0.2s"],
     ["printed code", "Exit code 1\nconst err = new Error(message);\nif (missing) {"],
     ["a call the user refused", "The user doesn't want to proceed with this tool use. The tool use was rejected"],
   ])("returns null for %s", (_name, text) => {
@@ -55,6 +68,7 @@ describe("scanErrors", () => {
     entrypoint?: string;
     tail?: string;
     at?: string;
+    uuid?: string;
   }
   // One session with one failed call per text.
   const session = (texts: string[], o: Opts = {}): void => {
@@ -69,7 +83,8 @@ describe("scanErrors", () => {
       lines.push({ ...base, type: "assistant", message: { content: [{ type: "tool_use", id, name: o.tool ?? "Bash", input: {} }] } });
       lines.push({ ...base, type: "user", message: { content: [{ type: "tool_result", tool_use_id: id, is_error: true, content: [{ type: "text", text }] }] } });
     });
-    writeFileSync(join(folder, `s${n}.jsonl`), lines.map((l) => JSON.stringify(l)).join("\n") + (o.tail ?? "\n"));
+    const uuid = (i: number): object => (o.uuid === undefined ? {} : { uuid: `${o.uuid}-${i}` });
+    writeFileSync(join(folder, `s${n}.jsonl`), lines.map((l, i) => JSON.stringify({ ...(l as object), ...uuid(i) })).join("\n") + (o.tail ?? "\n"));
   };
   const times = (k: number, text: string, o: Opts = {}): void => {
     for (let i = 0; i < k; i += 1) session([text], o);
@@ -99,10 +114,17 @@ describe("scanErrors", () => {
     expect((await scanErrors(root, projects)).recurring).toMatchObject([{ key: "approval", sessions: 3, times: 3 }]);
   });
 
-  it("keeps a deny rule apart from approvals: that block is on purpose", async () => {
-    times(3, "ls from 'private.txt' was blocked by a deny rule.");
-    times(3, "This command requires approval");
-    expect((await scanErrors(root, projects)).recurring.map((e) => e.key).sort()).toEqual(["Bash: ls from 'private.txt' was blocked by a deny rule.", "approval"]);
+  it("counts every kind of denied call in one group, apart from approvals", async () => {
+    session(["Permission to use Bash with command rm -rf clientdata has been denied."]);
+    session(["Permission for this action was denied by the Claude Code auto mode classifier. Reason: [Merge]"], { tool: "mcp__ccd_pr__set_auto_merge" });
+    session(["ls from 'private.txt' was blocked by a deny rule."]);
+    times(3, "This command requires approval: cat clientdata");
+    const r = await scanErrors(root, projects);
+    expect(r.recurring).toMatchObject([
+      { key: "approval", sessions: 3, example: "" },
+      { key: "denied", sessions: 3, example: "" },
+    ]);
+    expect(JSON.stringify(r)).not.toContain("clientdata");
   });
 
   it.each([
@@ -161,6 +183,18 @@ describe("scanErrors", () => {
   it("cuts a long message between words", async () => {
     times(3, `Error: ${"word ".repeat(100)}`);
     expect((await scanErrors(root, projects)).recurring[0]?.example).toMatch(/word…$/);
+  });
+
+  it("stays fast on a very long line", async () => {
+    session([`Error: ${"a.b-".repeat(25_000)}`]);
+    const start = Date.now();
+    await scanErrors(root, projects);
+    expect(Date.now() - start).toBeLessThan(1000);
+  });
+
+  it("doesn't count a copy of a session as another session", async () => {
+    for (let i = 0; i < 3; i += 1) session(["jq: command not found"], { id: "same", uuid: "u1" });
+    expect(await scanErrors(root, projects)).toMatchObject({ sessions: 1, errors: 1 });
   });
 
   it("returns an empty scan when there is no transcript folder", async () => {

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { lstatSync, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 
 // What the code actually has, read once per repo: the file list, every
@@ -50,7 +50,8 @@ function walk(root: string, dir: string, acc: string[]): void {
     } catch {
       continue;
     }
-    if (st.isDirectory()) walk(root, full, acc);
+    // A linked folder can lead back to its parent, or out of the project.
+    if (st.isDirectory() && !lstatSync(full).isSymbolicLink()) walk(root, full, acc);
     else if (st.isFile()) acc.push(relative(root, full));
   }
 }
