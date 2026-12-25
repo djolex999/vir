@@ -16,6 +16,7 @@ const data = (recurring: RecurringError[] = [], over: Partial<ReportData> = {}):
   generatedAt: "2026-12-25T10:00:00.000Z",
   version: "0.46.0",
   project: "my-app",
+  id: "my-app-0a1b2c3d",
   branch: "main",
   behind: 0,
   scan: { sessions: 12, toolCalls: 3400, errors: 80, from: "2026-11-20T10:00:00.000Z", to: "2026-12-24T10:00:00.000Z", recurring, recurringTotal: recurring.length },
