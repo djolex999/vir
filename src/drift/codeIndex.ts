@@ -13,7 +13,7 @@ const CODE_EXT = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|json|py|go|rs|rb|sh|ya?ml|tom
 const MAX_CODE_FILE_BYTES = 1_000_000;
 const MAX_CODE_FILES = 8000;
 
-function git(root: string, args: string[]): string | null {
+export function git(root: string, args: string[]): string | null {
   try {
     return execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 });
   } catch {

@@ -549,6 +549,7 @@ with your distro, init system, and Node version.
 | `vir embed --setup`         | free  | Install the local embedding provider (no Ollama needed) |
 | `vir schedule install`      | free  | Register the background daemon            |
 | `vir status`                | free  | Knowledge base breakdown + daemon status  |
+| `vir report [path]`         | free  | Local page of what keeps going wrong in a project: recurring errors, instruction size, outdated docs |
 | `vir ui`                    | free  | Local page: a map of what vir is connected to, projects waiting for a decision, recent activity |
 | `vir doctor`                | cheap | Install and config checks                 |
 | `vir notifications`         | free  | Allow vir's macOS notifications + send a test |

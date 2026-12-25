@@ -74,6 +74,7 @@ import { ingestCommand } from "./cli/ingest.js";
 import { composeCommand } from "./cli/compose.js";
 import { dedupeCommand } from "./cli/dedupe.js";
 import { cmdInit } from "./cli/init.js";
+import { reportCommand } from "./cli/report.js";
 import { uiCommand } from "./cli/ui.js";
 import { isSubscriptionProvider } from "./pipeline/subscription.js";
 import { sessionSuffix } from "./pipeline/slug.js";
@@ -1197,6 +1198,16 @@ program
   .action(
     runAction(async (opts: { open: boolean }) => {
       await uiCommand(opts);
+    }),
+  );
+
+program
+  .command("report [path]")
+  .description("Page of what keeps going wrong in a project: recurring errors, instruction size, outdated docs (no LLM calls)")
+  .option("--no-open", "Write the page without opening it")
+  .action(
+    runAction(async (path: string | undefined, opts: { open: boolean }) => {
+      await reportCommand(path, opts);
     }),
   );
 
