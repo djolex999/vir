@@ -18,18 +18,18 @@ const access = [
 ---
 
 <Base
-  title="vir for teams: pass lessons between your team's coding agents"
-  description="A planned way to share what one developer's Claude Code or Codex sessions taught, once someone approves it. Looking for three pilot teams."
+  title="vir for teams: approved lessons for your team's coding agents"
+  description="A planned way to share what one developer's Claude Code or Codex sessions taught, once a person approves it, in a git repo you own. Looking for three pilot teams."
   app={false}
 >
   <Nav />
   <main id="main">
     <section id="top" class="wrap hero">
       <div class="hero-text">
-        <h1>Your team’s agents keep relearning the same lessons.</h1>
+        <h1>Share what your agents learn, once someone approves it.</h1>
         <p class="hero-sub">
-          One developer’s agent spends an hour finding out why a deploy breaks. Next week, a teammate’s agent
-          starts from zero. vir for teams would pass the lesson on, once someone approves it.
+          One developer’s agent spends an hour finding out why a deploy breaks. With vir for teams, a person
+          would check that lesson against the session it came from. Then every teammate’s agent could use it.
         </p>
         <a class="btn" href="#ask">Ask for a pilot place</a>
         <p class="fact">
@@ -40,15 +40,16 @@ const access = [
       <Handoff />
     </section>
 
-    <Section title="Nothing is shared until someone says yes.">
+    <Section title="One wrong note would mislead everyone’s agent.">
       <p slot="lead" class="lead">
         AI-written notes can be wrong. When I had a model check {TEAMS.notesChecked} of mine against their sessions,
-        it found {TEAMS.notesContradicted} with at least one claim the session contradicted.
+        it found {TEAMS.notesContradicted} with at least one claim the session contradicted. So nothing is shared until
+        someone says yes.
       </p>
       <ol class="rows">
-        <li><h3>Each developer runs vir on their own machine</h3><p>It reads their Claude Code and Codex sessions and drafts short lessons.</p></li>
-        <li><h3>Someone approves each lesson</h3><p>They see the lesson next to the part of the session it came from.</p></li>
-        <li><h3>Approved lessons go into a git repo you own</h3><p>Each one shows who added it and which session it came from. Everyone’s agents read from there.</p></li>
+        <li><h3>Each developer runs vir on their own machine</h3><p>It reads their Claude Code and Codex sessions and drafts short lessons. Teammates never get the transcripts.</p></li>
+        <li><h3>Someone approves each lesson</h3><p>They see the lesson next to the part of the session it came from, and can approve, edit or reject it.</p></li>
+        <li><h3>Approved lessons go into a git repo you own</h3><p>Each one shows who added it, who approved it and which session it came from. Everyone’s agents read from there, and you can change or delete a lesson like any other file.</p></li>
       </ol>
     </Section>
 

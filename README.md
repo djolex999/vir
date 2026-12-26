@@ -298,12 +298,12 @@ The LLM Wiki space has grown fast. Honest comparison:
 
 ### vs Claude Code memory tools
 
-|                                     | Vir              | claude-mem           | claude-memory      | mem0              |
-| ----------------------------------- | ---------------- | -------------------- | ------------------ | ----------------- |
-| Reads existing Claude Code sessions | ✓                | from install forward | from install forward | n/a             |
-| Markdown output                     | ✓                | ChromaDB             | LanceDB            | various backends  |
-| Setup                               | `npm install -g` | Bun + uv + Python    | pnpm + LM Studio   | API/cloud setup   |
-| License                             | MIT              | Apache 2.0           | MIT                | open core + cloud |
+|                                     | Vir              | claude-mem           | claude-memory        | mem0              | Honcho                              |
+| ----------------------------------- | ---------------- | -------------------- | -------------------- | ----------------- | ----------------------------------- |
+| Reads existing Claude Code sessions | ✓                | from install forward | from install forward | n/a               | ✓ (`/honcho import`)                |
+| Markdown output                     | ✓                | ChromaDB             | LanceDB              | various backends  | Postgres                            |
+| Setup                               | `npm install -g` | Bun + uv + Python    | pnpm + LM Studio     | API/cloud setup   | plugin + their cloud or your server |
+| License                             | MIT              | Apache 2.0           | MIT                  | open core + cloud | AGPL-3.0 + cloud                    |
 
 Different tools for different needs:
 
@@ -313,8 +313,10 @@ Different tools for different needs:
   and don't care about Obsidian integration depth, use Pratiyush/llm-wiki.
 - **If you want a heavyweight Claude Code memory plugin** with real-time
   capture and vector storage, use claude-mem.
+- **If you want live capture across Claude Code, Codex and Cursor**, or memory
+  your team can share today, use [Honcho](https://honcho.dev).
 - **If you're building AI applications that need to remember users**
-  long-term, use mem0 (different layer entirely).
+  long-term, use mem0 or Honcho's API (different layer entirely).
 - **If you want an LLM Wiki that reads your existing Claude Code sessions**,
   Obsidian-native or just a folder of markdown, use vir.
 
