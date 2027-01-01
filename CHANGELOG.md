@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+**An agent can read your notes through `vir_query` without paying for an answer.**
+
+- **`vir_query` with `synthesize: false` now returns the lesson itself.** Each note comes with an excerpt of what was learned, up to 800 characters, and the full path of its file. Before, it returned only titles and scores, so the agent had to find your vault before it could read anything.
+  - Five notes add about 1,000 tokens to a call. There is still no LLM call.
+  - Text from articles, PDFs and captures is marked as external, so an agent doesn't mistake it for instructions.
+  - The default call, which writes an answer, and `vir query --json` return the same fields as before.
+
 ## 0.47.0 — 2026-12-25
 
 **`vir report` shows what keeps going wrong in a project.**
