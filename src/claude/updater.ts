@@ -356,7 +356,7 @@ function lessonFromPoint(point: string): string {
   return isClaim || rest.length === 0 ? lead : `${lead}: ${firstSentence(normalizeLesson(rest))}`;
 }
 
-function plainSection(content: string, heading: string): string[] {
+export function plainSection(content: string, heading: string): string[] {
   const lines = content.split("\n");
   const start = lines.findIndex((l) => l.trim().toLowerCase() === `## ${heading.toLowerCase()}`);
   if (start === -1) return [];

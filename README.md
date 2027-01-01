@@ -715,7 +715,10 @@ CLAUDE.md still accurate?). `vir_query` takes a `type` filter
 Human-verified notes (approved via `vir review`) win near-ties; pass
 `verified_only: true` to see only those. The server never writes the vault. `vir_query` is the one tool
 that spends tokens: it synthesizes an answer with your provider, and
-`synthesize: false` returns just the matching notes.
+`synthesize: false` skips that and returns the matching notes for free: each with
+an excerpt of what was learned (up to 800 characters) and the absolute path of
+the note, so the agent can open the full text. Text from articles, PDFs and
+captures is marked as external content.
 
 To unregister: `vir mcp uninstall`.
 
