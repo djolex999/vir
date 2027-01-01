@@ -707,7 +707,13 @@ command = "vir"
 args = ["mcp"]
 ```
 
-Restart the agent. The vault is now queryable mid-session via seven tools:
+Restart the agent. When it connects, vir sends it short instructions: ask when
+an error may have happened before, before changing a deploy, migration, auth or
+build step, before choosing a library or architecture, and when you refer to
+earlier work. They also say when to skip vir, and to check every note against
+the current code. Claude Code loads them at the start of every session.
+
+The vault is now queryable mid-session via seven tools:
 `vir_query`, `vir_status`, `vir_recent_notes`, `vir_recent_articles`,
 `vir_project_summary`, `vir_compose`, and `vir_drift` (is this repo's
 CLAUDE.md still accurate?). `vir_query` takes a `type` filter

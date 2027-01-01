@@ -25,7 +25,7 @@ describe("MCP tool advertisement", () => {
 describe("readVirVersion", () => {
   it("is what the MCP server reports to clients", () => {
     const src = readFileSync(join(here, "server.ts"), "utf8");
-    const init = src.match(/new McpServer\(\{[^}]*\}\)/)?.[0] ?? "";
+    const init = src.match(/new McpServer\(\s*\{[^}]*\}/)?.[0] ?? "";
     expect(init).toContain("readVirVersion()");
     expect(init).not.toMatch(/version:\s*"/);
   });

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+**Your coding agent is told when to ask vir.**
+
+- **The MCP server now sends instructions when an agent connects.** Claude Code shows them at the start of every session. Before, a session started with only vir's tool names, and the advice on when to use them stayed hidden until the agent searched for a tool.
+  - They name the moments to ask: an error that may have happened before, a change to a deploy, migration, auth or build step, a choice of library or architecture, and when you refer to earlier work. They also say when to skip it.
+  - They ask for `synthesize: false`, so looking up notes costs nothing unless the agent wants a written answer.
+
 ## 0.47.0 — 2026-12-25
 
 **`vir report` shows what keeps going wrong in a project.**
